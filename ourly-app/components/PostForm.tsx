@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { errorText } from '@/lib/errors'
 import { MAX_PHOTOS, shrink, type Post } from '@/lib/feed'
 import type { Place } from '@/lib/place'
-import { youtubeId } from '@/lib/youtube'
+import { MAX_VIDEOS, youtubeId, youtubeIds } from '@/lib/youtube'
 import { createClient } from '@/lib/supabase/client'
 import { YouTubePreview } from './YouTubePreview'
 
@@ -15,7 +15,7 @@ export function PostForm({ uid, now, urls, ours, at, linked, today, onClose, onS
   const [pics, setPics] = useState<Pic[]>(now?.photos.map(path => ({ path, url: urls[path] ?? '' })) ?? []), [body, setBody] = useState(now?.body ?? ''), [day, setDay] = useState(now?.day ?? today)
   const [spot, setSpot] = useState<Spot | null>(now ? now.place : at), [q, setQ] = useState(''), [found, setFound] = useState<Place[]>([]), [open, setOpen] = useState(now?.is_public ?? false)
   const [busy, setBusy] = useState(''), [err, setErr] = useState('')
-  const [tube, setTube] = useState(now?.video ? `https://youtu.be/${now.video}` : ''), [addr, setAddr] = useState(now?.address ?? ''), [want, setWant] = useState(''), [hits, setHits] = useState<string[]>([])
+  const [tubes, setTubes] = useState(now?.videos.length ? now.videos.map(v => `https://youtu.be/${v}`) : ['']), [addr, setAddr] = useState(now?.address ?? ''), [want, setWant] = useState(''), [hits, setHits] = useState<string[]>([])
   // 주소를 적으면 가게 주소에서 찾아 정확한 표기를 골라 쓸 수 있게 한다.
   useEffect(() => {
     if (want.trim().length < 3) { setHits([]); return }
@@ -39,9 +39,9 @@ export function PostForm({ uid, now, urls, ours, at, linked, today, onClose, onS
     setPics(p => [...p, ...out]); setBusy('')
   }
   const save = async () => {
-    const video = tube.trim() ? youtubeId(tube) : ''
-    if (video === null) { setErr('유튜브 영상 링크를 확인해주세요. 영상의 공유 버튼에서 복사한 링크를 붙여넣으면 돼요.'); return }
-    if (!pics.length && !video) { setErr('사진이나 유튜브 영상을 하나 이상 넣어주세요.'); return }
+    const videos = youtubeIds(tubes)
+    if (!videos) { setErr('유튜브 영상 링크를 확인해주세요. 영상의 공유 버튼에서 복사한 링크를 붙여넣으면 돼요.'); return }
+    if (!pics.length && !videos.length) { setErr('사진이나 유튜브 영상을 하나 이상 넣어주세요.'); return }
     setErr(''); const box = db.storage.from('photos'), sent: string[] = [], photos: string[] = []
     try {
       for (const [i, p] of pics.entries()) {
@@ -52,11 +52,11 @@ export function PostForm({ uid, now, urls, ours, at, linked, today, onClose, onS
         sent.push(path); photos.push(path)
       }
       setBusy('저장 중…')
-      const { data, error } = await db.rpc('save_post', { body, photos, day, open, place: spot?.id ?? null, post: now?.id ?? null, video, address: spot ? '' : addr })
+      const { data, error } = await db.rpc('save_post', { body, photos, day, open, place: spot?.id ?? null, post: now?.id ?? null, videos, address: spot ? '' : addr })
       if (error) throw new Error(errorText(error))
       const gone = now?.photos.filter(p => !photos.includes(p)) ?? []
       if (gone.length) await box.remove(gone)
-      onSaved(data === 'waiting' ? '올렸어요. 대표자가 승인하면 모두에게 보여요.' : now ? '글을 고쳤어요.' : '피드에 올렸어요.')
+      onSaved(data === 'waiting' ? '올렸어요. 대표자가 승인하면 모두에게 보여요.' : now ? '글을 고쳤어요.' : spot ? `피드에 올렸어요. ${spot.name}도 지도에 저장했어요.` : '피드에 올렸어요.')
     } catch (e) { if (sent.length) await box.remove(sent); setErr((e as Error).message); setBusy('') }
   }
   const mine = ours.filter(p => p.visited_on).slice(0, 8)
@@ -67,10 +67,14 @@ export function PostForm({ uid, now, urls, ours, at, linked, today, onClose, onS
         {pics.length < MAX_PHOTOS && <button type="button" className="plus" disabled={!!busy} onClick={() => file.current?.click()}>+<span>{pics.length}/{MAX_PHOTOS}</span></button>}</div>
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={add} />
       <label>내용<textarea rows={4} maxLength={1000} value={body} onChange={e => setBody(e.target.value)} placeholder="오늘 데이트는 어땠나요?" /></label>
-      <label>유튜브 링크 (선택)<input value={tube} onChange={e => { setTube(e.target.value); setErr('') }} inputMode="url" maxLength={300} autoCapitalize="none" spellCheck={false} placeholder="https://youtu.be/..." /></label>
-      {youtubeId(tube) && <YouTubePreview key={youtubeId(tube)} url={tube} />}
+      {tubes.map((t, i) => { const id = youtubeId(t); return <div key={i} className="stack" style={{ gap: 8 }}>
+        <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1, minWidth: 0 }}>유튜브 링크 {tubes.length > 1 ? i + 1 : '(선택)'}<input value={t} onChange={e => { setTubes(tubes.map((x, j) => j === i ? e.target.value : x)); setErr('') }} inputMode="url" maxLength={300} autoCapitalize="none" spellCheck={false} placeholder="https://youtu.be/..." /></label>
+          {tubes.length > 1 && <button type="button" aria-label={`유튜브 링크 ${i + 1} 빼기`} onClick={() => setTubes(tubes.filter((_, j) => j !== i))}>빼기</button>}</div>
+        {id && <YouTubePreview key={id} url={t} />}</div> })}
+      {tubes.length < MAX_VIDEOS && tubes.at(-1)!.trim() && <button type="button" onClick={() => setTubes([...tubes, ''])}>+ 링크 추가 ({tubes.length}/{MAX_VIDEOS})</button>}
+      <p className="s">사진과 함께 올리면 사진 아래에 영상이 나와요.</p>
       <label>데이트한 날<input type="date" value={day} max={today} min="2000-01-01" required onChange={e => setDay(e.target.value)} /></label>
-      {spot ? <div className="row sp"><p><span className="s">장소</span><br /><b>{spot.name}</b></p><button type="button" onClick={() => setSpot(null)}>빼기</button></div>
+      {spot ? <div className="row sp" style={{ flexWrap: 'nowrap' }}><p><span className="s">장소</span><br /><b>{spot.name}</b><br /><span className="s">올리면 {linked ? '우리' : '내'} 지도에 저장되고 데이트 수와 점령 점수에 들어가요. 저장은 지도에서 취소할 수 있어요. {linked ? '우리만' : '나만'} 보는 글도 점수에 들어가지만, 글과 장소 이름은 남에게 보이지 않아요.</span></p><button type="button" style={{ flex: 'none' }} onClick={() => setSpot(null)}>빼기</button></div>
         : <div className="stack" style={{ gap: 8 }}><label>장소 (선택)<input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름으로 찾기" /></label>
           <div className="row">{(q.trim() ? found : mine).map(p => <button key={p.id} type="button" onClick={() => { setSpot(p); setQ('') }}>{p.name}</button>)}</div>
           <label>주소 (선택)<input value={addr} maxLength={120} onChange={e => { setAddr(e.target.value); setWant(e.target.value) }} placeholder="예: 성동구 연무장길 12" /></label>

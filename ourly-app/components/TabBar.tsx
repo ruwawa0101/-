@@ -8,7 +8,7 @@ const PIN = 'M12 21c-5-6-7-8.500-7-12a7 7 0 0 1 14 0c0 3.500-2 6-7 12ZM12 11.500
 const PIC = 'M3.500 8A4.500 4.500 0 0 1 8 3.500h8A4.500 4.500 0 0 1 20.500 8v8a4.500 4.500 0 0 1-4.500 4.500H8A4.500 4.500 0 0 1 3.500 16ZM3.500 15l4.500-4 4 3.500 3-2.500 5.500 4.500M15.500 8.500h.1'
 const TABS = [
   { href: '/', name: '우리', also: ['/calendar', '/pick', '/stamps', '/stats', '/bucket', '/alerts'], icon: 'M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19ZM9.500 20.500v-6h5v6' },
-  { href: '/map', name: '지도', also: ['/courses', '/territory'], icon: PIN },
+  { href: '/map', name: '지도', also: ['/courses', '/territory', '/been'], icon: PIN },
   { href: '/feed', name: '피드', also: ['/member'], icon: PIC },
   { href: '/settings', name: '마이', also: ['/profile'], icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c.6-4 3.500-6 7.500-6s6.900 2 7.500 6' },
 ]

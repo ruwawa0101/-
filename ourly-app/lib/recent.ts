@@ -25,12 +25,25 @@ export const sidoOf = (address: string) => { const w = address.split(' ')[0]; re
 
 /** 주소의 앞 두 마디. '서울 성동구' */
 export const area = (p: Pick<Place, 'address'>) => p.address.split(' ').slice(0, 2).join(' ')
+/** 다녀온 곳을 시·도와 시·군·구로 묶는다. lost는 주소를 몰라서 묶지 못한 수. */
+export function filled(places: Place[]) {
+  const out: Record<string, { n: number; towns: Record<string, Place[]> }> = {}; let lost = 0
+  for (const p of places) {
+    if (!p.visited_on) continue
+    const s = sidoOf(p.address), t = p.address.split(' ')[1] || s
+    if (!s) { lost++; continue }
+    const x = out[s] ??= { n: 0, towns: {} }; x.n++; (x.towns[t] ??= []).push(p)
+  }
+  return { areas: out, lost }
+}
+/** 많이 다닐수록 진해지는 색 */
+export const shade = (n: number) => n >= 10 ? '#e8658c' : n >= 6 ? '#f58bab' : n >= 3 ? '#fbb3c7' : n ? '#ffd9e2' : '#ffffff'
 /** 다음 스탬프 목표 */
 export const goal = (n: number) => [1, 5, 10, 20, 30, 50, 100, 200, 500].find(x => x > n) ?? n
 
 const count = <T extends string>(list: T[]) => [...list.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<T, number>())].sort((a, b) => b[1] - a[1])
-export function stats(places: Place[], courses: { done_on: string | null }[], today: string) {
-  const been = places.filter(p => p.visited_on), days = new Set([...been.map(p => p.visited_on!), ...courses.flatMap(c => c.done_on ?? [])])
+export function stats(places: Place[], courses: { done_on: string | null }[], today: string, dates: string[] = []) {
+  const been = places.filter(p => p.visited_on), days = new Set([...been.map(p => p.visited_on!), ...courses.flatMap(c => c.done_on ?? []), ...dates])
   const months = Array.from({ length: 6 }, (_, i) => {
     const m = +today.slice(0, 4) * 12 + +today.slice(5, 7) - 1 - (5 - i), key = `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}`
     return [`${m % 12 + 1}월`, [...days].filter(d => d.startsWith(key)).length] as const

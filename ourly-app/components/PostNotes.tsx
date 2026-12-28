@@ -29,7 +29,7 @@ export function PostNotes({ place, q, title }: { place?: string; q?: string; tit
         <Link href={`/member?id=${p.author}`} aria-label={`${t?.name ?? p.nickname} 프로필`}><Avatar value={p.character_key} face={t ? { url: t.avatar ? urls[t.avatar] ?? '' : '', frame: t.frame } : faces[p.author]} /></Link>
         <div><p><b>{t?.name ?? p.nickname}</b> {p.ours && !p.is_public && <span className="tag">우리만 보기</span>}</p><p className="s">{korean(p.day)} · {p.place?.name ?? p.address}</p>
           {p.photos.length > 0 && <div className="minis">{p.photos.map((f, i) => urls[f] && <img key={f} src={urls[f]} alt={`사진 ${i + 1}`} loading="lazy" />)}</div>}
-          {p.body && <p className="body" style={{ whiteSpace: 'pre-wrap' }}>{p.body}</p>}{p.video && <YouTubePreview url={`https://youtu.be/${p.video}`} />}
+          {p.videos.map(v => <YouTubePreview key={v} url={`https://youtu.be/${v}`} />)}{p.body && <p className="body" style={{ whiteSpace: 'pre-wrap' }}>{p.body}</p>}
           {!p.ours && <Flag kind="post" item={p.id} onDone={text => { setPosts(l => l.filter(x => x.id !== p.id)); setSay(text) }} />}</div></li> })}</ul>
       {posts.length > 3 && !all && <button type="button" onClick={() => setAll(true)}>모두 보기</button>}
     </section>

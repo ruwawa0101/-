@@ -3,7 +3,7 @@ import type { Team } from './look'
 import type { Category } from './place'
 
 export type Post = {
-  id: string; author: string; mine: boolean; ours: boolean; nickname: string; character_key: string; body: string; photos: string[]; video: string; address: string; team: (Omit<Team, 'shown'>) | null; day: string; is_public: boolean; waiting: boolean; hidden: boolean
+  id: string; author: string; mine: boolean; ours: boolean; nickname: string; character_key: string; body: string; photos: string[]; videos: string[]; address: string; team: (Omit<Team, 'shown'>) | null; day: string; is_public: boolean; waiting: boolean; hidden: boolean
   created_at: string; place: { id: string; name: string; category: Category; address: string } | null; likes: number; liked: boolean; comments: number
 }
 export type Review = { id: string; mine: boolean; ours: boolean; nickname: string; character_key: string; stars: number; body: string; visited_on: string; nth: number; waiting: boolean; down: boolean; hidden: boolean }

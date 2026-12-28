@@ -55,7 +55,7 @@ export function LookForm({ me, look, urls, team }: { me: Profile; look: Look & L
       <section className="card"><h2>사진</h2>
         <div className="row"><label className="btn pickf">{team ? '우리 사진 고르기' : '프로필 사진 고르기'}<input type="file" accept="image/*" onChange={choose(setAvatar, 640)} /></label>{avatar.url && <button type="button" onClick={() => setAvatar({ path: null, url: '' })}>캐릭터로 돌리기</button>}</div>
         <div className="row"><label className="btn pickf">표지 사진 고르기<input type="file" accept="image/*" onChange={choose(setCover, 1440)} /></label>{cover.url && <button type="button" onClick={() => setCover({ path: null, url: '' })}>표지 빼기</button>}</div>
-        <p className="s">공개로 글, 후기, 댓글을 쓰면 프로필이 다른 회원에게도 보여요. 상대방 얼굴이 나온 사진은 꼭 허락을 받고 올려주세요.</p></section>
+        <p className="s">공개로 글, 후기, 댓글을 쓰거나 점령 순위에 이름이 나오면 프로필이 다른 회원에게도 보여요. 상대방 얼굴이 나온 사진은 꼭 허락을 받고 올려주세요.</p></section>
       <section className="card"><label>한 줄 소개<input value={bio} maxLength={50} onChange={e => { setBio(e.target.value); setSay('') }} placeholder="예: 성수 카페 도장 깨는 중" /></label><p className="s">{[...bio].length}/50 · 전화번호나 집 주소는 적지 마세요.</p></section>
       <section className="card"><h2>인스타그램·유튜브</h2><label>인스타그램 (선택)<input value={ig} maxLength={200} autoCapitalize="none" spellCheck={false} onChange={e => { setIg(e.target.value); setSay('') }} placeholder="아이디 또는 프로필 주소" /></label><label>유튜브 (선택)<input value={yt} maxLength={200} autoCapitalize="none" spellCheck={false} onChange={e => { setYt(e.target.value); setSay('') }} placeholder="@핸들 또는 채널 주소" /></label><p className="s">적으면 프로필에 버튼으로 보여요. 비워두면 보이지 않아요.</p></section>
       <section className="card"><h2>꾸미기</h2><b>사진 테두리</b>{swatch(frame, setFrame, '사진 테두리', '테두리 없음')}

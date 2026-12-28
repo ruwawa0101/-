@@ -4,7 +4,7 @@ import { signPhotos } from './feed.ts'
 export type Look = { avatar: string | null; cover: string | null; bio: string; frame: number; theme: number; flag: number }
 export type Links = { ig: string; yt: string }
 /** 둘이 함께 쓰는 우리 프로필 */
-export type Team = Omit<Look, 'flag'> & Links & { name: string; shown: boolean }
+export type Team = Omit<Look, 'flag'> & Links & { name: string; shown: boolean; ask?: boolean }
 export const TEAM_COLS = 'name, bio, avatar, cover, frame, theme, shown, ig, yt'
 export const COLORS = ['', '#f58bab', '#f5c04f', '#8fb0f2', '#a98be0', '#86c08a', '#f3b188'], COLOR_NAMES = ['없음', '분홍', '노랑', '하늘', '보라', '초록', '살구']
 /** 글자는 어두운 갈색이라 어느 배경에서도 읽히는 밝은 색만 쓴다. */

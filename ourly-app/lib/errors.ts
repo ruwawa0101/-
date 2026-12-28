@@ -16,6 +16,8 @@ const TEXT: Record<string, string> = {
   not_creator: '이 장소를 등록한 사람만 지울 수 있어요.',
   too_young: '만 14세 이상만 가입할 수 있어요.', need_agree: '필수 약관에 동의해주세요.', need_location: '위치정보 이용에 동의해야 방문 인증을 할 수 있어요.',
   need_name: '우리 이름을 적어주세요.', bad_video: '유튜브 영상 링크를 확인해주세요.',
+  ask_closed: '지금은 문의를 받지 않아요.', too_many_asks: '문의는 하루에 5번까지 보낼 수 있어요.', wait_reply: '답장을 받은 뒤에 더 보낼 수 있어요.', empty_reply: '답장을 적어주세요.',
+  too_many_requests: '요청은 하루에 10번까지 할 수 있어요.', already_requested: '이미 요청한 장소예요. 답을 기다려주세요.', need_pin: '지도에서 핀을 맞춰주세요.',
   same_day: '이날은 이미 후기를 썼어요. 다른 날짜를 골라주세요.', review_limit: '한 장소에는 3번까지 쓸 수 있어요.',
   weak_gps: '위치가 정확하지 않아요. 하늘이 보이는 곳에서 다시 눌러주세요.',
 }

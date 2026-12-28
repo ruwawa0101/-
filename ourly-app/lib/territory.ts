@@ -1,10 +1,10 @@
 import { COLORS } from './look.ts'
 
-export type Team = { name: string; character_key?: string; duo: boolean; ours: boolean; state: 'open' | 'anon' | 'blocked' | 'gone'; hue?: number; flag?: number }
+export type Team = { name: string; character_key?: string; duo: boolean; ours: boolean; state: 'open' | 'anon' | 'blocked' | 'gone'; hue?: number; flag?: number; who?: string | null; avatar?: string | null; frame?: number }
 export type Spot = { region: string; owner: Team; since: string }
 export type Region = {
   owner: Team | null; since: string | null; top: number; mine: { score: number; visits: number; likes: number; rank: number } | null
-  ranks: (Team & { score: number; rank: number; holds: boolean })[]; month: (Team & { score: number; rank: number })[]; log: (Team & { at: string })[]; towns: { region: string; owner: Team }[]
+  ranks: (Team & { score: number; rank: number; holds: boolean })[]; month: (Team & { score: number; rank: number })[]; log: (Team & { at: string; region: string })[]; towns: { region: string; owner: Team }[]
 }
 export type Mine = { owned: { region: string; since: string }[]; times: number; visits: number; likes: number; recent: { name: string; day: string; area: string }[] }
 const HUES = ['#f9b8b0', '#b7d0b2', '#b0c3e8', '#d8c7e8', '#bfe0d6', '#f3cda0', '#f5b9cc', '#c9d18f']
