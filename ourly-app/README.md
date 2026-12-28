@@ -7,7 +7,7 @@
 Node.js 20.9 이상과 Supabase 계정이 필요해요.
 
 1. **Supabase 프로젝트 만들기.** 지역은 서울(Seoul)을 고르세요.
-2. **데이터 구조 넣기.** Supabase의 SQL Editor에 `supabase/migrations`의 `0001_core.sql`, `0002_categories.sql`, `0003_places.sql`, `0004_courses.sql`, `0005_bucket.sql`, `0006_bucket_categories.sql`을 순서대로 붙여넣고 Run을 누르세요. 파일마다 한 번만 실행하면 돼요. 이미 일부를 넣었다면 그다음 번호부터 실행하세요.
+2. **데이터 구조 넣기.** Supabase의 SQL Editor에 `supabase/migrations`의 `0001_core.sql`, `0002_categories.sql`, `0003_places.sql`, `0004_courses.sql`, `0005_bucket.sql`, `0006_bucket_categories.sql`, `0007_map_pins.sql`, `0008_feed_reviews.sql`을 순서대로 붙여넣고 Run을 누르세요. 파일마다 한 번만 실행하면 돼요. 이미 일부를 넣었다면 그다음 번호부터 실행하세요.
 3. **연결 정보 넣기.** `.env.example`을 복사해 `.env.local`을 만들고, Supabase의 API Keys 화면에서 Project URL과 Publishable key를 넣으세요. 앱에서는 Secret key를 쓰지 않아요. 아래 장소 불러오기를 할 때 내 컴퓨터에서만 써요.
 4. **돌아올 주소 등록.** Supabase의 Authentication > URL Configuration에서 Site URL을 `http://localhost:3000`으로, Redirect URLs에 `http://localhost:3000/auth/callback**`을 넣으세요.
 5. **실행.**
@@ -42,6 +42,8 @@ Node.js 20.9 이상과 Supabase 계정이 필요해요.
    `--date`에는 파일의 자료 기준일을 넣어요. 업종 규칙은 `scripts/shops.mjs`에서 바꿀 수 있어요.
 3. 내용이 맞으면 `.env.import` 파일을 만들어 `NEXT_PUBLIC_SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 넣고, 끝에 `--save`를 붙여 다시 실행해요. Secret key는 모든 규칙을 건너뛰는 열쇠라서 Vercel에 넣거나 남에게 보내면 안 돼요.
 
+명령어를 쓰기 어렵다면 `--save` 대신 `--csv 서울.csv`를 붙여 파일로 만든 뒤, Supabase의 Table Editor에서 `places` 표에 CSV로 가져와도 돼요. 이 방법은 처음 한 번만 쓸 수 있어요.
+
 자료는 분기마다 나와요. 새 파일로 같은 명령을 실행하면 새 가게가 더해지고, 그 지역에서 사라진 가게는 문 닫은 곳으로 바뀌어요. 한 지역은 한 번에 전부 넣어야 해요.
 
 ## 중복 장소 합치기
@@ -70,6 +72,13 @@ select private.merge_places('없앨 장소 id', '남길 장소 id');
 - 검색은 장소 이름, 주소, 종류, 카테고리 이름, 후기에서 찾아요.
 - 이 후기는 둘만 보는 글이에요. 공개 후기를 만들 때 이 표(`bucket_notes`)를 읽지 않게 하세요. 재방문 후기(날짜를 달리해 3번까지)는 공개 후기 쪽에 만들어요.
 - 연결 전에 혼자 쓴 후기는 나만 봐요. 연결한 뒤에도 본인이 바꿔야 상대방에게 보여요.
+
+## 피드와 공개 후기
+
+- 피드는 기본이 우리만 보기예요. 공개로 올리면 로그인한 회원 모두가 봐요. 서브가 공개로 올린 글과 후기는 대표자가 승인해야 보여요.
+- 사진은 Supabase Storage의 `photos` 보관함에 1440px로 줄여 넣어요. 다시 그릴 때 촬영 위치 정보가 사라져요. 무료 요금제의 보관함은 1GB라서 사진이 늘면 용량을 확인하세요.
+- 공개 후기는 날짜를 달리해 한 장소에 3번까지 쓰고, 별점은 한 팀이 한 표예요.
+- 서로 다른 세 명이 신고하면 가려져요. SQL Editor에서 `select * from content_reports where done_at is null;`로 확인하고, 문제가 없으면 `posts`나 `reviews`의 `hidden`을 `false`로 돌린 뒤 `done_at`을 채우세요.
 
 ## 카카오 로그인
 

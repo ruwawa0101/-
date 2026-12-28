@@ -112,7 +112,16 @@ export async function signOut() {
 }
 
 export async function deleteAccount(): Promise<State> {
-  const { db } = await requireUser('/settings')
+  const { db, uid } = await requireUser('/settings')
+  // 올린 사진 파일부터 지운다. 계정이 없어진 뒤에는 지울 수 없다.
+  const box = db.storage.from('photos')
+  for (;;) {
+    const { data, error } = await box.list(uid, { limit: 100 })
+    if (error) return { error: '사진을 지우지 못했어요. 조금 뒤에 다시 해주세요.' }
+    if (!data.length) break
+    const gone = await box.remove(data.map(f => `${uid}/${f.name}`))
+    if (gone.error || !gone.data.length) return { error: '사진을 지우지 못했어요. 조금 뒤에 다시 해주세요.' }
+  }
   const { error } = await db.rpc('delete_my_account')
   if (error) return { error: errorText(error) }
   await db.auth.signOut({ scope: 'local' })

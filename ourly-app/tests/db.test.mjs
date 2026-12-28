@@ -19,16 +19,18 @@ const AT = { lat: 37.5446, lng: 127.0559 }
 const reg = (k, name, o = {}) => as(k, 'select register_place($1, $2, $3, $4, $5, $6, $7, $8)',
   [name, o.category ?? '카페', o.lat ?? AT.lat, o.lng ?? AT.lng, o.link ?? '', o.starts ?? null, o.ends ?? null, o.different ?? false]).then(val)
 const visit = (k, id, d = '2026-01-02') => as(k, 'insert into visits (place_id, visited_on) values ($1, $2) on conflict (user_id, place_id) do update set visited_on = excluded.visited_on', [id, d])
-const near = (k, kind = '') => as(k, 'select * from places_in(37.5, 127.0, 37.6, 127.1, $1)', [kind])
+const near = (k, kind = '', every = true) => as(k, 'select * from places_in(37.5, 127.0, 37.6, 127.1, $1, $2)', [kind, every])
 
 before(async () => {
   db = new PGlite({ extensions: { pg_trgm } })
-  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
+  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text); alter table storage.objects enable row level security;
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-    grant usage on schema auth, public to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
+    grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -282,6 +284,18 @@ test('버킷: 혼자 쓴 후기는 내가 바꾸기 전까지 상대방에게 �
   await fails(as('e', 'select share_bucket_note($1)', [own]), /not_connected/)
 })
 
+test('지도: 기본은 회원이 공개한 곳과 우리 장소만, 켜면 주변 가게까지', async () => {
+  const shop = val(await sys("insert into places (source, source_id, name, category, address, lat, lng, is_public) values ('open', 'pin1', '공공 가게', '카페', '서울', 37.55, 127.05, true) returning id"))
+  const has = async (k, id, every) => (await near(k, '', every)).some(r => r.id === id)
+  assert.deepEqual([await has('c', shop, false), await has('c', shop, true)], [false, true])
+  await as('a', 'insert into saves (place_id) values ($1)', [shop])
+  assert.deepEqual([await has('a', shop, false), await has('b', shop, false), await has('c', shop, false)], [true, true, false], '저장한 곳은 우리에게만 보인다')
+  await sys("update places set is_public = true where id = $1", [solo])
+  assert.equal(await has('c', solo, false), true, '회원이 공개한 곳은 모두에게 보인다')
+  const all = await near('a'); assert.equal(new Set(all.map(r => r.id)).size, all.length)
+  await sys("update places set is_public = false where id = $1", [solo]); await sys('delete from places where id = $1', [shop])
+})
+
 const cats = k => as(k, 'select our_bucket_categories()').then(val)
 const cat = (k, title, added = [], removed = [], id = null) => as(k, 'select save_bucket_category($1, $2, $3, $4)', [title, added, removed, id]).then(val)
 let spring
@@ -333,6 +347,73 @@ test('버킷: 장소를 합쳐도 글이 사라지지 않는다', async () => {
   for (const k of ['a', 'b']) await as(k, 'delete from bucket_notes where place_id = $1', [y])
 })
 
+const shot = k => `${U[k]}/${crypto.randomUUID()}.jpg`
+const post = (k, o = {}) => as(k, 'select save_post($1, $2, $3, $4, $5, $6)', [o.body ?? '좋은 날', o.photos ?? [shot(k)], o.day ?? '2026-01-02', o.open ?? false, o.place ?? null, o.post ?? null]).then(val)
+const feed = (k, which = 'us') => as(k, 'select feed($1)', [which]).then(val)
+let shop
+test('주소: 가까운 가게 주소로 채우고, 멀수록 덜 자세히 쓴다', async () => {
+  shop = val(await sys("insert into places (source, source_id, name, category, address, sido, sigungu, lat, lng, is_public) values ('open', 'addr1', '주소 가게', '카페', '서울특별시 성동구 서울숲길 44-1', '서울특별시', '성동구', 36.5, 128.5, true) returning id"))
+  const at = (lat, lng = 128.5) => as('a', 'select address_at($1, $2)', [lat, lng]).then(val)
+  assert.deepEqual([await at(36.5001), await at(36.501), await at(36.51), await at(33.1, 131)], ['서울특별시 성동구 서울숲길 44-1', '서울특별시 성동구 서울숲길', '서울특별시 성동구', ''])
+  const id = val(await as('a', "select register_place('주소 있는 곳', '산책', 36.52, 128.52, address => '서울특별시  성동구 뚝섬로 1')"))
+  assert.deepEqual((await sys('select address, sido, sigungu from places where id = $1', [id]))[0], { address: '서울특별시 성동구 뚝섬로 1', sido: '서울특별시', sigungu: '성동구' })
+  await sys('delete from places where id = $1', [id])
+})
+
+test('피드: 우리 글은 둘만, 공개 글은 대표자 승인 뒤 모두에게', async () => {
+  const p1 = shot('a')
+  assert.equal(await post('a', { photos: [p1], place: secret }), 'saved')
+  assert.deepEqual([(await feed('b')).length, (await feed('c')).length, (await feed('c', 'all')).length], [1, 0, 0])
+  const sees = (k, n) => as(k, "select name from storage.objects where name = $1", [n]).then(r => r.length)
+  await as('a', "insert into storage.objects (bucket_id, name) values ('photos', $1)", [p1])
+  await fails(as('c', "insert into storage.objects (bucket_id, name) values ('photos', $1)", [shot('a')]), /row-level security/)
+  assert.deepEqual([await sees('a', p1), await sees('b', p1), await sees('c', p1)], [1, 1, 0])
+  await fails(post('c', { photos: [p1] }), /not_found/)
+  await fails(post('a', { photos: [] }), /photo_count/)
+  await fails(post('a', { day: '2999-01-01' }), /bad_day/)
+  const rep = val(await sys('select rep_id from couples where id = $1', [couple])), R = Object.keys(U).find(k => U[k] === rep), S = R === 'a' ? 'b' : 'a'
+  assert.equal(await post(S, { body: '공개할래', open: true, place: secret }), 'waiting')
+  const w = (await feed(R)).find(x => x.waiting)
+  assert.equal((await feed('c', 'all')).length, 0)
+  await fails(as(S, "select answer_public('post', $1, true)", [w.id]), /rep_only/)
+  await as(R, "select answer_public('post', $1, true)", [w.id])
+  const [seen] = await feed('c', 'all')
+  assert.deepEqual([seen.body, seen.mine, seen.place, seen.nickname], ['공개할래', false, null, '사람' + S], '비공개 장소 이름은 알려주지 않는다')
+  assert.equal(await sees('c', seen.photos[0]), 0); await as(S, "insert into storage.objects (bucket_id, name) values ('photos', $1)", [seen.photos[0]]); assert.equal(await sees('c', seen.photos[0]), 1)
+  assert.equal(val(await as('c', 'select like_post($1, true)', [w.id])), 1); assert.equal(val(await as('c', 'select like_post($1, true)', [w.id])), 1)
+  await fails(as('c', 'select delete_post($1)', [w.id]), /not_found/)
+  await fails(as('c', 'select * from posts'), /permission denied/)
+  await as('c', "select report_content('post', $1, 'spam')", [w.id])
+  assert.equal((await feed('c', 'all')).length, 0); assert.equal((await feed('d', 'all')).length, 1)
+  await as('d', "select block_author('post', $1)", [w.id])
+  assert.equal((await feed('d', 'all')).length, 0); assert.equal((await as('d', 'select * from my_blocks()')).length, 1)
+  await as('d', 'select unblock($1)', [U[S]]); assert.equal((await feed('d', 'all')).length, 1)
+  await as('d', "select report_content('post', $1, 'spam')", [w.id]); await as('e', "select report_content('post', $1, 'spam')", [w.id])
+  assert.equal((await feed(R)).find(x => x.id === w.id).hidden, true, '세 명이 신고하면 가린다')
+  await fails(as(R, "select report_content('post', $1, 'spam')", [w.id]), /not_found/)
+})
+
+test('공개 후기: 날짜를 달리해 3번까지, 별점은 한 팀이 한 표', async () => {
+  const rep = val(await sys('select rep_id from couples where id = $1', [couple])), R = Object.keys(U).find(k => U[k] === rep), S = R === 'a' ? 'b' : 'a'
+  const rv = (k, stars, day, body = '좋아요', id = null) => as(k, 'select save_review($1, $2, $3, $4, $5)', [shop, stars, body, day, id]).then(val), all = k => as(k, 'select place_reviews($1)', [shop]).then(val)
+  assert.equal(await rv(R, 5, '2026-01-01'), 'saved')
+  await fails(rv(S, 3, '2026-01-01'), /same_day/)
+  assert.equal(await rv(S, 2, '2026-02-01'), 'waiting')
+  assert.equal(await rv('c', 1, '2026-01-05'), 'saved')
+  assert.deepEqual([(await all('c')).average, (await all('c')).teams, (await all('c')).list.length], [3, 2, 2])
+  const w = (await all(R)).list.find(x => x.waiting); await as(R, "select answer_public('review', $1, true)", [w.id])
+  const now = await all('c'); assert.deepEqual([now.average, now.teams, now.list.find(x => x.id === w.id).nth], [2.3, 2, 2], '팀 평균 3.5와 1점의 평균')
+  assert.equal(await rv(R, 5, '2026-03-01'), 'saved')
+  await fails(rv(R, 5, '2026-04-01'), /review_limit/)
+  const mineR = (await all(R)).list.find(x => x.mine && x.visited_on === '2026-03-01')
+  await fails(rv(R, 5, '2026-02-01', '겹침', mineR.id), /same_day/); await rv(R, 4, '2026-03-02', '고침', mineR.id)
+  await fails(rv('c', 5, '2026-02-02', '남의 글', mineR.id), /not_found/); await fails(rv('c', 9, '2026-02-02'), /bad_stars/)
+  await fails(as(R, "select save_review($1, 5, '', '2026-01-01')", [secret]), /private_place/)
+  assert.ok((await as('e', 'select * from places_in(36.4, 128.4, 36.6, 128.6)')).some(r => r.id === shop), '후기가 있는 가게는 모두의 지도에 보인다')
+  await as('c', "select report_content('review', $1, 'fake')", [mineR.id]); assert.ok(!(await all('c')).list.some(x => x.id === mineR.id))
+  await as(R, 'select delete_review($1)', [mineR.id])
+})
+
 test('대표자는 둘 다 동의해야 바뀐다', async () => {
   await as('a', 'select request_rep_change()')
   await fails(as('a', 'select answer_rep_change(true)'), /need_partner/)
@@ -357,6 +438,8 @@ test('연결 끊기: 공개 장소는 내려가고, 저장과 방문일은 각�
   assert.equal((await as('a', 'select * from visits where user_id = $1', [U.b])).length, 0)
   assert.equal((await as('a', 'select * from bucket_notes where couple_id is not null')).length, 2, '둘이 쓴 후기는 30일 동안 볼 수 있다')
   assert.equal((await as('a', 'delete from bucket_notes where couple_id is not null returning id')).length, 0)
+  assert.equal((await sys('select 1 from posts where is_public')).length + (await sys("select 1 from reviews where couple_id is not null and not down")).length, 0, '함께 공개한 글은 내려간다')
+  assert.equal((await feed('a')).length, 1, '내가 쓴 글은 남는다')
   assert.equal((await cats('a')).length, 0, '둘이 쓰던 카테고리는 해제하면 보이지 않는다')
   assert.equal((await notes('a', solo)).length, 0, '해제한 뒤에는 버킷에 나오지 않는다')
   assert.equal(val(await sys('select private.purge_ended_couples()')), 0)

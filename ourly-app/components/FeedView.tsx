@@ -1,0 +1,85 @@
+'use client'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { korean } from '@/lib/dates'
+import { errorText } from '@/lib/errors'
+import { PAGE, signPhotos, type Post } from '@/lib/feed'
+import type { Place } from '@/lib/place'
+import { createClient } from '@/lib/supabase/client'
+import type { Us } from './BucketCard'
+import { CharacterImage } from './CharacterImage'
+import { Flag } from './Flag'
+import { PostForm } from './PostForm'
+
+type Which = 'us' | 'all'
+type Props = { us: Us; rep: boolean; ours: Place[]; days: number | null; dates: number; today: string; fresh: boolean; at: { id: string; name: string } | null; which: Which; open: string }
+export function FeedView({ us, rep, ours, days, dates, today, fresh, at, which, open }: Props) {
+  const db = useMemo(() => createClient(), []), router = useRouter(), linked = !!us.partner
+  const [tab, setTab] = useState<Which>(which), [posts, setPosts] = useState<Post[] | null>(null), [more, setMore] = useState(false), [urls, setUrls] = useState<Record<string, string>>({})
+  const [sel, setSel] = useState(open), [form, setForm] = useState<Post | 'new' | null>(null), [say, setSay] = useState(''), [err, setErr] = useState(''), [asking, ask] = useState(''), [q, setQ] = useState('')
+  const turn = useRef(0) // 탭을 빨리 바꿔도 늦게 온 답이 섞이지 않게 한다
+  const load = useCallback(async (before?: string) => {
+    const n = before ? turn.current : ++turn.current
+    const { data, error } = await db.rpc('feed', { which: tab, before: before ?? null, size: PAGE })
+    if (n !== turn.current) return
+    if (error) { setErr(errorText(error)); setPosts(p => p ?? []); return }
+    const list = data as Post[], got = await signPhotos(db, list.flatMap(p => p.photos))
+    if (n !== turn.current) return
+    setUrls(u => ({ ...u, ...got })); setPosts(p => before ? [...p ?? [], ...list.filter(x => !p?.some(y => y.id === x.id))] : list); setMore(list.length === PAGE); setErr('')
+  }, [db, tab])
+  useEffect(() => { setPosts(null); load() }, [load])
+  useEffect(() => { if (fresh) { setForm('new'); setSel(''); router.replace('/feed', { scroll: false }) } }, [fresh, router])
+  const pick = (t: Which) => { setTab(t); setSel(''); setForm(null); setSay(''); setQ('') }
+  const change = (id: string, f: (p: Post) => Post) => setPosts(l => l?.map(p => p.id === id ? f(p) : p) ?? null)
+  const drop = (id: string, text: string) => { setPosts(l => l?.filter(p => p.id !== id) ?? null); setSel(''); setSay(text); ask('') }
+  const like = async (p: Post) => {
+    change(p.id, x => ({ ...x, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) }))
+    const { data, error } = await db.rpc('like_post', { post: p.id, on_: !p.liked })
+    change(p.id, x => error ? { ...x, liked: p.liked, likes: p.likes } : { ...x, likes: data as number })
+  }
+  const erase = async (p: Post) => {
+    const { data, error } = await db.rpc('delete_post', { post: p.id })
+    if (error) { setErr(errorText(error)); return }
+    await db.storage.from('photos').remove(data as string[]); drop(p.id, '글을 지웠어요.'); router.refresh()
+  }
+  const answer = async (p: Post, agree: boolean) => {
+    const { error } = await db.rpc('answer_public', { kind: 'post', item: p.id, agree })
+    if (error) setErr(errorText(error)); else { change(p.id, x => ({ ...x, waiting: false, is_public: agree })); setSay(agree ? '모두에게 공개했어요.' : '우리만 보기로 돌렸어요.') }
+  }
+  if (form) return <PostForm key={form === 'new' ? 'new' : form.id} uid={us.me.id} now={form === 'new' ? undefined : form} urls={urls} ours={ours} at={form === 'new' ? at : null} linked={linked} today={today} onClose={() => setForm(null)} onSaved={text => { setForm(null); setSel(''); setSay(text); if (tab === 'us') load(); else setTab('us'); router.refresh(); scrollTo(0, 0) }} />
+
+  const word = q.trim().toLowerCase(), list = (posts ?? []).filter(p => !word || [p.body, p.place?.name, p.place?.address, p.day, korean(p.day)].join(' ').toLowerCase().includes(word)), wait = (posts ?? []).filter(p => p.waiting && !p.mine)
+  const card = (p: Post) => (
+    <article className="post" key={p.id}>
+      <header className="row" style={{ flexWrap: 'nowrap' }}><span className="ava"><CharacterImage value={p.character_key} /></span><div style={{ flex: 1 }}><b>{p.nickname}</b><br /><span className="s">{korean(p.day)}{p.place && <> · {p.place.name}</>}</span></div>
+        {p.ours && <span className="tag">{p.hidden ? '신고로 가려짐' : p.waiting ? '승인 기다리는 중' : p.is_public ? '모두에게' : linked ? '우리만' : '나만'}</span>}</header>
+      <div className="slides" tabIndex={p.photos.length > 1 ? 0 : -1} aria-label={`사진 ${p.photos.length}장`}>{p.photos.map((f, i) => urls[f] ? <img key={f} src={urls[f]} loading="lazy" alt={`${p.nickname}님의 사진 ${i + 1}`} /> : <span key={f} className="s">사진을 불러오지 못했어요</span>)}</div>
+      {p.photos.length > 1 && <p className="s" style={{ textAlign: 'center' }}>옆으로 넘겨보세요 · {p.photos.length}장</p>}
+      {p.body && <p className="body" style={{ whiteSpace: 'pre-wrap' }}>{p.body}</p>}
+      <div className="row"><button type="button" className="like" aria-pressed={p.liked} aria-label={`좋아요 ${p.likes}개`} onClick={() => like(p)}><svg viewBox="0 0 24 24" width="22" height="22" fill={p.liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20.500C5.500 15.500 3 12.300 3 8.700 3 6 5 4 7.500 4 9.400 4 11 5 12 6.800 13 5 14.600 4 16.500 4 19 4 21 6 21 8.700c0 3.600-2.500 6.800-9 11.800Z" /></svg>{p.likes}</button>
+        {p.place && <Link className="btn" href={`/map?id=${p.place.id}`}>장소 보기</Link>}
+        {p.mine && <><button type="button" onClick={() => { setForm(p); scrollTo(0, 0) }}>고치기</button><button type="button" onClick={() => ask(p.id)}>지우기</button></>}
+        {!p.ours && <Flag kind="post" item={p.id} onDone={text => { drop(p.id, text); if (text.startsWith('차단')) load() }} />}</div>
+      {asking === p.id && <div className="stack note"><p>글과 사진을 지울까요? 되돌릴 수 없어요.</p><div className="row"><button type="button" className="go" onClick={() => erase(p)}>지우기</button><button type="button" onClick={() => ask('')}>취소</button></div></div>}
+      {rep && p.waiting && !p.mine && <div className="stack note"><p>{p.nickname}님이 모두에게 공개하고 싶어 해요.</p><div className="row"><button type="button" className="go" onClick={() => answer(p, true)}>승인</button><button type="button" onClick={() => answer(p, false)}>우리만 보기</button></div></div>}
+    </article>)
+  const one = sel && posts?.find(p => p.id === sel)
+  return (
+    <>
+      <div className="tabs" role="group" aria-label="피드">{([['us', linked ? '우리' : '나'], ['all', '모두']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}>{n}</button>)}</div>
+      {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
+      {one ? <><button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setSel('')}>‹ 전체 보기</button>{card(one)}</> : tab === 'us' ? <>
+        <section className="card prof"><div className="row" style={{ flexWrap: 'nowrap' }}><span className="ava big2"><CharacterImage value={us.me.character_key} joy={linked} /></span>{us.partner && <span className="ava big2" style={{ marginLeft: -22 }}><CharacterImage value={us.partner.character_key} joy /></span>}
+          <div style={{ flex: 1 }}><h2>{us.partner ? `${us.me.nickname} ♥ ${us.partner.nickname}` : us.me.nickname}</h2><p className="s">{days ? `D+${days.toLocaleString('ko')}` : linked ? '우리의 일상, 함께해요' : '나만의 데이트 기록'}</p></div></div>
+          <div className="counts"><span><b>{dates}</b>데이트</span><span><b>{posts?.length ?? 0}{more && '+'}</b>게시물</span><span><b>{posts?.reduce((a, p) => a + p.likes, 0) ?? 0}</b>좋아요</span></div></section>
+        {rep && wait.length > 0 && <div className="note stack"><p>공개 승인을 기다리는 글이 {wait.length}개 있어요.</p><button type="button" onClick={() => setSel(wait[0].id)}>확인하기</button></div>}
+        <button type="button" className="go" onClick={() => setForm('new')}>사진 올리기</button>
+        {(posts?.length ?? 0) > 0 && <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="우리 글 검색 (내용, 장소, 날짜)" aria-label="우리 글 검색" />}
+        {!posts ? <p className="s">불러오는 중이에요…</p> : list.length ? <div className="shots">{list.map(p => <button key={p.id} type="button" aria-label={`${korean(p.day)} ${p.place?.name ?? ''} 글 보기`} onClick={() => { setSel(p.id); scrollTo(0, 0) }}>{urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" loading="lazy" />}{p.photos.length > 1 && <i>{p.photos.length}</i>}</button>)}</div>
+          : <p className="s" style={{ textAlign: 'center' }}>{posts.length ? '찾는 글이 없어요.' : '첫 데이트 사진을 올려보세요. 처음에는 우리만 볼 수 있어요.'}</p>}
+      </> : !posts ? <p className="s">불러오는 중이에요…</p> : posts.length ? posts.map(card) : <p className="s" style={{ textAlign: 'center' }}>아직 공개된 글이 없어요. 첫 글을 올려보세요.</p>}
+      {more && !one && <button type="button" onClick={() => load(posts!.at(-1)!.created_at)}>더 보기</button>}
+    </>
+  )
+}

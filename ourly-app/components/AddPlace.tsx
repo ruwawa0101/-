@@ -1,11 +1,24 @@
 'use client'
-import { useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { registerPlace, type Registered } from '@/app/map/actions'
 import { CATEGORIES } from '@/lib/place'
+import { createClient } from '@/lib/supabase/client'
 
-type Props = { center: () => { lat: number; lng: number } | null; onClose: () => void; onDone: (id: string) => void; onUse: (id: string) => void }
-export function AddPlace({ center, onClose, onDone, onUse }: Props) {
-  const [f, set] = useState({ name: '', category: '카페', link: '', starts: '', ends: '' }), [r, setR] = useState<Registered>({}), [busy, start] = useTransition()
+type Props = { at: { lat: number; lng: number } | null; center: () => { lat: number; lng: number } | null; onClose: () => void; onDone: (id: string) => void; onUse: (id: string) => void }
+export function AddPlace({ at: spot, center, onClose, onDone, onUse }: Props) {
+  const [f, set] = useState({ name: '', category: '카페', link: '', starts: '', ends: '', address: '' }), [r, setR] = useState<Registered>({}), [busy, start] = useTransition()
+  const db = useMemo(() => createClient(), []), typed = useRef(false), [asking, setAsking] = useState(false)
+  // 핀을 옮길 때마다 주소를 다시 찾는다. 직접 고친 주소는 건드리지 않는다.
+  useEffect(() => {
+    if (!spot || typed.current) return
+    let gone = false
+    setAsking(true)
+    const t = setTimeout(async () => {
+      const { data } = await db.rpc('address_at', { lat: spot.lat, lng: spot.lng })
+      if (!gone) { setAsking(false); if (!typed.current) set(v => ({ ...v, address: (data as string | null) ?? '' })) }
+    }, 350)
+    return () => { gone = true; clearTimeout(t) }
+  }, [spot, db])
   const put = (k: keyof typeof f) => (e: { target: { value: string } }) => { set({ ...f, [k]: e.target.value }); setR({}) }
   const send = (different: boolean) => {
     const at = center()
@@ -19,6 +32,8 @@ export function AddPlace({ center, onClose, onDone, onUse }: Props) {
       <p className="s">지도를 움직여 가운데 핀을 장소에 맞춰주세요. 처음에는 우리만 볼 수 있어요.</p>
       <label>이름<input value={f.name} onChange={put('name')} required maxLength={40} placeholder="예: 골목 끝 카페" /></label>
       <label>종류<select value={f.category} onChange={put('category')}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
+      <label>주소<input value={f.address} onChange={e => { typed.current = !!e.target.value; put('address')(e) }} maxLength={120} placeholder={asking ? '주소를 찾는 중이에요…' : '핀을 맞추면 자동으로 채워져요'} /></label>
+      <p className="s">가까운 가게를 기준으로 채워요. 번지가 다르면 고쳐주세요.</p>
       {f.category === '팝업' && <div className="two"><label>시작하는 날<input type="date" value={f.starts} onChange={put('starts')} /></label><label>끝나는 날<input type="date" value={f.ends} onChange={put('ends')} required /></label></div>}
       <label>지도 링크 (선택)<input value={f.link} onChange={put('link')} inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={600} placeholder="네이버 지도나 카카오맵 링크" /></label>
       {r.error && !r.similar?.length && <p className="err" role="alert">{r.error}</p>}

@@ -36,7 +36,7 @@ export async function setVisit(id: string, date: string): Promise<State> {
   return { ok: '방문일을 적었어요.' }
 }
 
-export type NewPlace = { name: string; category: string; lat: number; lng: number; link: string; starts: string; ends: string; different: boolean }
+export type NewPlace = { name: string; category: string; lat: number; lng: number; link: string; starts: string; ends: string; address: string; different: boolean }
 export type Registered = State & { id?: string; similar?: Similar[] }
 export async function registerPlace(p: NewPlace): Promise<Registered> {
   const name = String(p.name ?? '').trim(), link = mapLink(String(p.link ?? '')), { lat, lng } = p
@@ -50,7 +50,7 @@ export async function registerPlace(p: NewPlace): Promise<Registered> {
   if (starts && ends && ends < starts) return { error: '끝나는 날이 시작하는 날보다 빨라요.' }
   if (ends && ends < today()) return { error: '이미 끝난 기간이에요.' }
   const { db } = await requireUser('/map')
-  const { data, error } = await db.rpc('register_place', { name, category: p.category, lat, lng, link, starts_on: starts, ends_on: ends, different: p.different === true })
+  const { data, error } = await db.rpc('register_place', { name, category: p.category, lat, lng, link, starts_on: starts, ends_on: ends, address: String(p.address ?? '').slice(0, 120), different: p.different === true })
   if (error && ['similar', 'same_link'].includes(error.message)) {
     const found = await db.rpc('similar_places', { name, lat, lng, link })
     return { error: errorText(error), similar: (found.data ?? []) as Similar[] }

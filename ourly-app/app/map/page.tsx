@@ -33,7 +33,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           {rep && <ActionForm action={answerPublish} label="승인"><input type="hidden" name="id" value={a.id} /><input type="hidden" name="agree" value="yes" /></ActionForm>}
           <ActionForm action={answerPublish} label={rep ? '거절' : '요청 취소'} primary={false}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="agree" value="no" /></ActionForm>
         </div></section>)}
-      <MapView key={`${id}${q.kind}`} first={first} kindAt={typeof q.kind === 'string' && isCategory(q.kind) ? q.kind : ''} addAt={q.add === '1'} findAt={q.find === '1'} us={{ me, partner: on ? partner : null }} linked={on} today={today()} />
+      <MapView key={`${id}${q.kind}`} first={first} kindAt={typeof q.kind === 'string' && isCategory(q.kind) ? q.kind : ''} addAt={q.add === '1'} findAt={q.find === '1'} us={{ me, partner: on ? partner : null }} linked={on} rep={!!rep} today={today()} />
     </main>
   )
 }

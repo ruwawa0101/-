@@ -10,6 +10,7 @@ import { parseCharacter } from '@/lib/characters'
 import { loadUs } from '@/lib/couple'
 import { dayCount, daysBetween, korean, today, upcoming } from '@/lib/dates'
 import type { Category, Place } from '@/lib/place'
+import { signPhotos, type Post } from '@/lib/feed'
 import { area, sidoNames, sidoOf } from '@/lib/recent'
 
 const KINDS: Category[] = ['카페', '음식', '전시', '산책', '팝업', '놀거리', '숙소']
@@ -20,18 +21,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const q = await searchParams, { db, me, partner, couple } = await loadUs()
   const now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
-  const [events, plans, bucket, mine, rep, popups] = await Promise.all([
+  const [events, plans, bucket, mine, rep, popups, feed] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [] },
     db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now),
     db.rpc('our_bucket'), db.rpc('our_places'),
     couple ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null },
-    db.from('places').select(pick).eq('is_public', true).eq('status', 'open').eq('category', '팝업').gte('ends_on', now).order('ends_on').limit(4)])
+    db.from('places').select(pick).eq('is_public', true).eq('status', 'open').eq('category', '팝업').gte('ends_on', now).order('ends_on').limit(4),
+    db.rpc('feed', { which: 'us', size: 3 })])
+  const shots = (feed.data ?? []) as Post[]
   const ours = (mine.data ?? []) as Place[], been = ours.filter(p => p.visited_on), seen = new Set(ours.map(p => p.id))
   // 하루 동안 같은 추천이 보이도록 날짜로 시작점을 정한다. 지역은 우리가 가장 많이 담은 곳.
   const towns = ours.map(p => sidoOf(p.address)).filter(Boolean), town = [...new Set(towns)].sort((a, b) => towns.filter(t => t === b).length - towns.filter(t => t === a).length)[0] ?? '서울'
   const h = createHash('md5').update(now + me.id).digest('hex'), start = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`
   const near = () => db.from('places').select(pick).eq('is_public', true).eq('status', 'open').neq('category', '팝업').in('sido', sidoNames(town)).order('id').limit(12)
-  const { data: after } = await near().gte('id', start), some = [...(after ?? []), ...((after?.length ?? 0) < 12 ? (await near().lt('id', start)).data ?? [] : [])]
+  const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, shots.map(p => p.photos[0]))])
+  const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
   const sum = bucketSum((bucket.data ?? []) as BucketRow[], !!on, now)
   const next = upcoming({ since: couple?.since ?? null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never }, now)[0]
@@ -57,6 +61,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         <section className="stack"><div className="row sp"><h2>데이트 지도</h2><Link className="more" href="/map">전체 보기 ›</Link></div>
           <Link className="mapcard" href="/map"><MiniMap places={ours} /><span>주변 데이트 장소 보기 ›</span></Link>
           <p className="s">{ours.length ? `${on ? '우리' : '내'} 장소 ${ours.length}곳 중 ${been.length}곳에 다녀왔어요` : '가고 싶은 곳을 저장하면 여기에 모여요'}</p></section>
+        <section className="stack"><div className="row sp"><h2>OUR FEED</h2><Link className="more" href="/feed">전체 보기 ›</Link></div>
+          {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
         <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
         <section className="stack"><div className="row sp"><h2>오늘 이런 데이트 어때요?</h2><Link className="more" href="/pick">랜덤 뽑기 ›</Link></div>
           {ideas.length ? <div className="ideas">{ideas.map(p => { const left = p.ends_on ? daysBetween(now, p.ends_on) : -1; return <Link key={p.id} href={`/map?id=${p.id}`}><span style={{ color: TONE[p.category][0], background: TONE[p.category][1] }}><CatIcon of={p.category} size={44} /><i>{p.ends_on ? left ? `${left}일 남음` : '오늘까지' : p.category}</i></span><b>{p.name}</b><span className="s">{area(p)}</span></Link> })}</div>

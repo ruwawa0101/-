@@ -58,7 +58,12 @@ test('공공데이터 읽기', async () => {
   for await (const r of rows(['\uFEFF가,"나,', '1""2"\r\n"줄\n바꿈",끝'])) out.push(r)
   assert.deepEqual(out, [['가', '나,1"2'], ['줄\n바꿈', '끝']])
   assert.equal(category('음식', '비알코올 ', '카페', '커피집'), '카페')
-  assert.equal(category('음식', '한식', '백반/한정식', '밥집'), '음식')
+  assert.equal(category('음식', '한식', '백반/한정식', '밥집'), null)
+  assert.equal(category('음식', '서양식', '파스타/스테이크', '골목 파스타'), '음식')
+  assert.equal(category('음식', '주점', '요리 주점', '필단란주점'), null)
+  assert.deepEqual(['별노래연습장', '별코인노래연습장'].map(n => category('예술·스포츠', '유원지·오락', '노래방', n)), [null, '놀거리'])
+  assert.deepEqual([category('소매', '장식품 소매', '예술품 소매업', '갤러리봄'), category('수리·개인', '이용·미용', '미용실', '헤어갤러리')], ['전시', null])
+  assert.deepEqual(['보드게임카페 놀자', '치즈홀덤'].map(n => category('예술·스포츠', '유원지·오락', '기타 오락장', n)), ['놀거리', null])
   assert.equal(category('음식', '주점', '일반 유흥 주점', '술집'), null)
   assert.equal(category('소매', '의류', '남성 의류', '옷집'), null)
   const o = { 상가업소번호: 'MA1', 상호명: '커피집', 지점명: '성수점', 상권업종대분류명: '음식', 상권업종중분류명: '비알코올', 상권업종소분류명: '카페', 시도명: '서울특별시', 시군구명: '성동구', 지번주소: '지번', 도로명주소: '', 경도: '127.05', 위도: '37.54' }
