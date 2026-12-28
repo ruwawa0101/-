@@ -1,0 +1,55 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff9f1,#282024);--card:light-dark(#ffffffe6,#3a2d33e6);--ink:light-dark(#5b4046,#fbe9ee);--sub:light-dark(#83636b,#d3b3bc);--line:light-dark(#f9e0e1,#58434b);--red:light-dark(#cf3d68,#ff9fba);--on:light-dark(#fff,#45142a);--soft:light-dark(#ffe8ed,#4d3841);--yel:light-dark(#fdecc4,#f8d596)}
+/* 배경: 크림색 위에 분홍·노랑·하늘 원 */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(/bg.svg) center/cover}
+@media (prefers-color-scheme:dark){body::before{background-image:url(/bg-dark.svg)}}
+*{box-sizing:border-box;min-width:0}a{color:var(--red);text-underline-offset:4px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,button,.btn,select{font-family:"Jua","IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;font-weight:400}
+h1{font-size:30px;line-height:1.2;margin:0}h2{font-size:24px;line-height:1.2;margin:0}p{margin:0}
+main{max-width:560px;margin:auto;padding:20px 16px 48px;display:grid;gap:20px}
+.s{color:var(--sub);font-size:14px}.err{color:var(--red)}
+button,.btn{min-height:46px;padding:0 20px;border:0;border-radius:99px;background:var(--soft);color:var(--ink);font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.go,.btn.go{background:var(--red);color:var(--on);box-shadow:0 3px 0 light-dark(#a12a4f,#b5647f)}button.kakao{background:#fee500;color:#191600}
+button:disabled{opacity:.6;cursor:default}:focus-visible{outline:3px solid #5f79bd;outline-offset:2px}
+form,.stack{display:grid;gap:14px}label{display:grid;gap:5px;font-weight:600;font-size:14px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+input:not([type=checkbox]):not([type=radio]),select{width:100%;min-height:48px;padding:8px 16px;border:2px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font-size:16px}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--red);margin:0}label.check{display:flex;align-items:center;gap:10px;min-height:44px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:26px;padding:18px 20px;display:grid;gap:12px}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.list li:last-child{border:0}.list .d{flex:0 0 70px;font:400 22px "Jua",sans-serif;color:var(--red)}.list .x{flex:1}
+.note{background:var(--yel);color:#5b4046;border-radius:20px;padding:12px 18px}
+header.top>div{max-width:560px;margin:auto;padding:14px 16px 0;display:flex;justify-content:space-between;align-items:center}
+.scene{padding:14px 16px 4px;text-align:center}
+.dday{max-width:528px;margin:0 auto 18px;background:light-dark(#fffc,#0003);border-radius:24px;padding:14px}.dday b{display:block;font:400 38px/1.15 "Jua",sans-serif}
+.duo{display:flex;justify-content:center;align-items:flex-end;gap:10px}.who{width:140px}.who b,.pair b{display:inline-block;font:400 17px "Jua",sans-serif;background:var(--card);border-radius:99px;padding:3px 14px;max-width:100%}.who.off .chr{opacity:.45}
+.pair img{display:block;width:300px;max-width:82vw;height:auto;margin:0 auto -6px}.pair div{position:relative;display:flex;justify-content:center;gap:52px}
+.chr{display:block;width:128px;max-width:100%;aspect-ratio:20/21;margin:0 auto -4px;background-repeat:no-repeat}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border:0;margin:0;padding:0}.pick legend{font-weight:600;font-size:14px;margin-bottom:6px}.pick label{border:3px solid var(--line);border-radius:22px;padding:10px 6px;text-align:center;cursor:pointer;background:var(--card)}.pick label:has(:checked){border-color:var(--red)}.pick label:has(:focus-visible){outline:3px solid #5f79bd}.pick input{position:absolute;opacity:0;pointer-events:none}.pick .chr{width:84px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yt{position:relative;aspect-ratio:16/9;width:100%;border-radius:20px;overflow:hidden;background:#000}.yt img,.yt iframe{width:100%;height:100%;border:0;object-fit:cover;display:block}.yt button{position:absolute;inset:0;width:100%;height:100%;background:none;border-radius:20px}.yt svg{width:68px;height:48px}
+form>.row>.go{flex:1}
+
+/* 지도 */
+.map{position:relative;height:min(56vh,520px);border:2px solid var(--line);border-radius:26px;overflow:hidden;background:var(--soft)}.map>.c{position:absolute;inset:0}
+.map .loc{position:absolute;right:12px;bottom:12px;width:46px;padding:0;background:var(--bg);box-shadow:0 1px 5px #0004;z-index:2}.map .msg{position:absolute;inset:0;display:grid;place-content:center;gap:8px;text-align:center;padding:24px}
+.map .aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);z-index:2;pointer-events:none}
+.mk{width:32px;height:40px;display:block}.mk svg{width:100%;height:100%;display:block;overflow:visible}.mk.on{transform:scale(1.3);transform-origin:50% 100%}
+.cl{width:38px;height:38px;border-radius:50%;background:var(--red);color:var(--on);border:3px solid var(--bg);display:grid;place-items:center;font:400 15px "Jua",sans-serif}
+.me{width:20px;height:20px;border-radius:50%;background:#4b8fe0;border:3px solid #fff;box-shadow:0 0 0 8px #4b8fe044}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}.chips button{flex:none;min-height:44px;padding:0 16px}
+button[aria-pressed=true]{background:var(--red);color:var(--on)}
+.places{list-style:none;margin:0;padding:0}.places li{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}.places li>button:first-child{flex:1;background:none;border-radius:12px;padding:10px 0;justify-content:flex-start;gap:12px;text-align:left;min-height:60px;font-family:inherit}
+.dot{flex:none;width:14px;height:14px;border-radius:50%}.tag{display:inline-block;background:var(--soft);border-radius:99px;padding:2px 10px;font-size:13px}.link{background:none;padding:0 6px;color:var(--sub);text-decoration:underline;text-underline-offset:4px}
+
+/* 코스 */
+.tabs{display:flex;gap:6px;background:var(--soft);border-radius:99px;padding:5px}.tabs a{flex:1;min-height:44px;display:grid;place-items:center;border-radius:99px;color:var(--ink);text-decoration:none;font-family:"Jua",sans-serif}.tabs a[aria-current]{background:var(--red);color:var(--on)}
+.map.small{height:min(38vh,320px)}
+.stops{list-style:none;margin:0;padding:0}.stops li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.stops li:last-child{border:0}.stops .cl{flex:none;border:0}.stops .x{flex:1}.stops a{color:var(--sub);font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.mv{display:flex;gap:4px;flex:none}.mv button{width:44px;min-height:44px;padding:0;font-size:18px}
+
+/* 버킷리스트 */
+.checks{border:2px solid var(--line);border-radius:18px;margin:0;padding:4px 14px;max-height:38vh;overflow:auto}.checks legend{font-weight:600;font-size:14px;padding:0 4px}.checks .check{font-weight:400;font-size:16px;min-height:48px}
+textarea{width:100%;padding:12px 16px;border:2px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font:16px/1.5 inherit;font-family:inherit;resize:vertical}
+.heart{flex:none;display:block}.bar{display:block;width:100%;height:10px;border-radius:9px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:#ee7f9d}
+.bucket{grid-template-columns:auto 1fr;align-items:center;color:var(--ink);text-decoration:none}.bucket>span{display:grid;gap:3px}.bucket b{font:400 19px "Jua",sans-serif}
+.bucket-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bucket-grid li{display:grid}.bucket-grid button{display:grid;justify-items:center;align-content:start;gap:4px;padding:16px 10px;border-radius:24px;background:var(--card);border:2px solid var(--line);line-height:1.3}.bucket-grid button.f2{border-color:#ee7f9d}.bucket-grid button.f3{border-color:#f5c04f}
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:14px}.notes li{display:flex;gap:10px;align-items:flex-start}.notes li>div{flex:1;display:grid;gap:6px;justify-items:start}.notes .body{white-space:pre-wrap}.face{flex:none;width:48px}.face .chr{width:48px}.face.off{opacity:.4;filter:grayscale(.6)}

@@ -1,0 +1,51 @@
+export const CATEGORIES = ['음식', '카페', '놀거리', '숙소', '전시', '산책', '팝업'] as const
+export type Category = (typeof CATEGORIES)[number]
+export const isCategory = (s: string): s is Category => (CATEGORIES as readonly string[]).includes(s)
+export const COLORS: Record<Category, string> = { 음식: '#f07a68', 카페: '#a9714b', 놀거리: '#2fb5a0', 숙소: '#4b8fe0', 전시: '#9b7fd6', 산책: '#74b04c', 팝업: '#e0a020' }
+
+export type Place = {
+  id: string; name: string; category: Category; address: string; lat: number; lng: number; link: string
+  starts_on: string | null; ends_on: string | null; is_public: boolean; closed: boolean; ours: boolean; saved: boolean; visited_on: string | null; checked: boolean
+}
+export type Similar = { id: string; name: string; category: string; address: string; meters: number; same_link: boolean }
+
+const HOSTS = {
+  naver: ['naver.me', 'map.naver.com', 'm.map.naver.com', 'place.naver.com', 'm.place.naver.com'],
+  kakao: ['map.kakao.com', 'm.map.kakao.com', 'place.map.kakao.com', 'kko.kakao.com', 'kko.to'],
+}
+export type MapApp = keyof typeof HOSTS
+const appOf = (url: string): MapApp | null => {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && !u.username && !u.port ? (Object.keys(HOSTS) as MapApp[]).find(k => HOSTS[k].includes(u.hostname)) ?? null : null
+  } catch { return null }
+}
+/** 공유한 글에서 지도 링크만 골라낸다. 비어 있으면 '', 쓸 수 없는 링크면 null. 이름이나 주소는 가져오지 않는다. */
+export function mapLink(input: string): string | null {
+  const s = input.trim()
+  if (!s) return ''
+  const found = s.match(/https?:\/\/[^\s<>"']+/)?.[0] ?? (/^[a-z.]+\/\S+$/i.test(s) ? `https://${s}` : '')
+  const url = found.replace(/^http:/, 'https:')
+  return appOf(url) && url.length <= 400 ? url : null
+}
+/** 등록한 링크가 있으면 그 장소로, 없으면 이름으로 찾는 화면으로 연다. */
+export function openLinks(p: Pick<Place, 'name' | 'address' | 'link'>): Record<MapApp, string> {
+  const q = encodeURIComponent([p.name, p.address.split(' ').slice(0, 2).join(' ')].filter(Boolean).join(' '))
+  const out = { naver: `https://map.naver.com/p/search/${q}`, kakao: `https://map.kakao.com/link/search/${q}` }
+  const app = appOf(p.link)
+  if (app) out[app] = p.link
+  return out
+}
+
+/** 화면에서 가까운 점끼리 묶는다. 칸 크기는 화면 픽셀이다. */
+export function cluster<T>(points: { x: number; y: number; item: T; alone?: boolean }[], size = 56) {
+  const cells = new Map<string, { x: number; y: number; items: T[] }>(), out: { x: number; y: number; items: T[] }[] = []
+  for (const p of points) {
+    if (p.alone) { out.push({ x: p.x, y: p.y, items: [p.item] }); continue }
+    const k = `${Math.floor(p.x / size)}|${Math.floor(p.y / size)}`, c = cells.get(k)
+    if (!c) { cells.set(k, { x: p.x, y: p.y, items: [p.item] }); continue }
+    const n = c.items.push(p.item)
+    c.x += (p.x - c.x) / n; c.y += (p.y - c.y) / n
+  }
+  return [...cells.values(), ...out]
+}
