@@ -127,7 +127,7 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
     if (!c) return { error: NO_PLACE }
     const { data, error } = await db.rpc('check_in', { place: p.id, lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })
     if (error) return { error: errorText(error) }
-    return data.ok ? { ok: '방문을 인증했어요!' } : { error: `장소에서 약 ${distance(data.meters)} 떨어져 있어요. 200m 안에서 다시 눌러주세요.` }
+    return data.ok ? { ok: '방문을 인증했어요! 이 동네 점령 점수가 10점 올랐어요.' } : { error: `장소에서 약 ${distance(data.meters)} 떨어져 있어요. 200m 안에서 다시 눌러주세요.` }
   }
 
   const list = (found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind)

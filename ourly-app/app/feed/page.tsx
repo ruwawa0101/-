@@ -16,7 +16,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ n
     <main>
       <h1>피드</h1>
       <FeedView us={{ me, partner: on ? partner : null }} rep={on && couple.rep_id === uid} ours={ours} days={couple?.since ? dayCount(couple.since, now) : null} dates={new Set(ours.map(p => p.visited_on).filter(Boolean)).size}
-        today={now} fresh={q.new === '1'} at={at} which={q.tab === 'all' ? 'all' : 'us'} open={isId(q.id) ? q.id : ''} />
+        today={now} fresh={q.new === '1'} at={at} which={q.tab === 'all' || q.tab === 'follow' ? q.tab : 'us'} open={isId(q.id) ? q.id : ''} />
     </main>
   )
 }

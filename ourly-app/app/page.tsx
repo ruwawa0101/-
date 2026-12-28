@@ -21,13 +21,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const q = await searchParams, { db, me, partner, couple } = await loadUs()
   const now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
-  const [events, plans, bucket, mine, rep, popups, feed] = await Promise.all([
+  const [events, plans, bucket, mine, rep, popups, feed, news] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [] },
     db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now),
     db.rpc('our_bucket'), db.rpc('our_places'),
     couple ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null },
     db.from('places').select(pick).eq('is_public', true).eq('status', 'open').eq('category', '팝업').gte('ends_on', now).order('ends_on').limit(4),
-    db.rpc('feed', { which: 'us', size: 3 })])
+    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts')])
+  const fresh = (news.data as { fresh: number } | null)?.fresh ?? 0
   const shots = (feed.data ?? []) as Post[]
   const ours = (mine.data ?? []) as Place[], been = ours.filter(p => p.visited_on), seen = new Set(ours.map(p => p.id))
   // 하루 동안 같은 추천이 보이도록 날짜로 시작점을 정한다. 지역은 우리가 가장 많이 담은 곳.
@@ -43,7 +44,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const other = partner?.character_key ?? (parseCharacter(me.character_key).kind === 'butter' ? 'peach' : 'butter')
   return (
     <>
-      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><Link className="btn back" href="/map?find=1" aria-label="장소 검색"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6" /><path d="M15 15l5 5" /></svg></Link></div></header>
+      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><span className="row" style={{ flexWrap: 'nowrap' }}><Link className="btn back" href="/map?find=1" aria-label="장소 검색"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6" /><path d="M15 15l5 5" /></svg></Link><Link className="btn back bell" href="/alerts" aria-label={`알림 ${fresh}개`}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15ZM10 21h4" /></svg>{fresh > 0 && <i>{fresh > 99 ? '99+' : fresh}</i>}</Link></span></div></header>
       <main>
         <section className="hero" aria-label="우리">
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 4H142C190 4 204 36 222 66L170 96H30A28 28 0 0 1 2 68V32A28 28 0 0 1 30 4Z" fill="light-dark(#fff0f4,#4d3841)" /><path d="M206 14c-6-3-9-6-8.500-10 .5-3 5-4.500 7-1 1-4 6-4 7-.5 1 4-1.500 8-5.500 11.500Z" fill="#f58bab" /></svg>
@@ -71,7 +72,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <Link href="/pick"><Line d="M4 8.500A4.500 4.500 0 0 1 8.500 4h7A4.500 4.500 0 0 1 20 8.500v7a4.500 4.500 0 0 1-4.500 4.500h-7A4.500 4.500 0 0 1 4 15.500ZM8.500 8.500h.1M15.500 15.500h.1M12 12h.1M15.500 8.500h.1M8.500 15.500h.1" />랜덤 추천</Link>
           <Link href="/stamps"><Line d="M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17ZM8.500 12.300l2.500 2.500 4.500-5" />스탬프</Link>
           <Link href="/stats"><Line d="M5 20v-7M12 20V5M19 20v-10" />{on ? '우리' : '내'} 통계</Link>
-          <Link href="/calendar"><Line d={CAL} />캘린더</Link></div></section>
+          <Link href="/territory"><Line d="M7 4h10v5a5 5 0 0 1-10 0ZM7 6H4c0 3 1 4.500 3.500 5M17 6h3c0 3-1 4.500-3.500 5M12 14v4M8.500 20h7" />점령 지도</Link></div></section>
       </main>
     </>
   )

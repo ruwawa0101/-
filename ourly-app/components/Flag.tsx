@@ -5,7 +5,7 @@ import { REASONS } from '@/lib/feed'
 import { createClient } from '@/lib/supabase/client'
 
 /** 다른 회원의 글을 신고하거나 그 회원을 차단한다. */
-export function Flag({ kind, item, onDone }: { kind: 'post' | 'review'; item: string; onDone: (text: string) => void }) {
+export function Flag({ kind, item, onDone }: { kind: 'post' | 'review' | 'comment'; item: string; onDone: (text: string) => void }) {
   const db = useMemo(() => createClient(), []), [open, setOpen] = useState(false), [reason, setReason] = useState('spam'), [err, setErr] = useState(''), [busy, start] = useTransition()
   const send = (name: string, args: object, text: string) => start(async () => { const { error } = await db.rpc(name, { kind, item, ...args }); if (error) setErr(errorText(error)); else onDone(text) })
   if (!open) return <button type="button" className="link" onClick={() => setOpen(true)}>신고·차단</button>

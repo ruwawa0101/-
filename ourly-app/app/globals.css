@@ -97,3 +97,12 @@ h3{font-size:18px;margin:4px 0 0}.btn.back{width:46px;padding:0;flex:none;backgr
 .wait>span{display:block;border-radius:24px;background:var(--soft)}
 @media (prefers-reduced-motion:no-preference){.wait>span{animation:wait 1.1s ease-in-out infinite alternate}@keyframes wait{to{opacity:.45}}}
 button:active,.btn:active,.tabbar a:active,.tiles a:active,.strip:active,.kinds a:active{transform:scale(.97)}
+
+/* 점령, 댓글, 알림 */
+.land{position:relative;aspect-ratio:79/137;margin:0 auto;width:min(100%,300px)}.land svg{width:100%;height:100%;display:block}.land text{font:400 300px "Jua",sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:90px;stroke-linejoin:round}
+.land .pin{position:absolute;width:32px;margin:-34px 0 0 -16px;pointer-events:none;display:grid;justify-items:center}.land .pin img{margin-bottom:-6px;z-index:1}.land .pin .ava{width:32px;height:32px;border-color:var(--sub)}.land .pin .ava .chr{width:38px;margin:1px 0 0 -5px}.q{display:grid;place-items:center;height:100%;font:400 20px "Jua",sans-serif;color:#5b4046}
+.rank li{align-items:center}.rank .n{flex:0 0 26px;font:400 22px "Jua",sans-serif;color:var(--red);text-align:center}.rank .bar{margin-top:5px}
+.towns{grid-template-columns:repeat(3,minmax(0,1fr))}.towns button{height:auto;padding:12px 6px;display:grid;justify-items:center;gap:4px;border:2px solid var(--line);border-radius:22px;background:var(--card);line-height:1.3}
+details.card{display:block}details summary{font:400 18px "Jua",sans-serif;cursor:pointer;min-height:32px}details ul{padding-left:20px;margin:8px 0 0;display:grid;gap:6px}
+.talk{border-top:2px solid var(--line);padding-top:14px}.bell{position:relative}.bell i{position:absolute;right:-4px;top:-4px;min-width:22px;padding:0 6px;border-radius:99px;background:var(--red);color:var(--on);font:400 13px/22px "Jua",sans-serif;text-align:center}
+.news a{padding:10px 0;line-height:1.4}.news .fresh>span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:8px}

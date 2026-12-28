@@ -46,3 +46,9 @@ export function upcoming({ since, people, events, courses = [] }: Source, from: 
 
 export const korean = (d: string) =>
   `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${'일월화수목금토'[new Date(num(d)).getUTCDay()]})`
+
+/** 방금, 5분 전, 3시간 전, 2일 전. 일주일이 넘으면 날짜로. */
+export function ago(at: string, now = Date.now()) {
+  const m = Math.floor((now - Date.parse(at)) / 60_000)
+  return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : m < 10_080 ? `${Math.floor(m / 1440)}일 전` : korean(today(new Date(at)))
+}

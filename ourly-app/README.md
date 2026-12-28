@@ -7,7 +7,7 @@
 Node.js 20.9 이상과 Supabase 계정이 필요해요.
 
 1. **Supabase 프로젝트 만들기.** 지역은 서울(Seoul)을 고르세요.
-2. **데이터 구조 넣기.** Supabase의 SQL Editor에 `supabase/migrations`의 `0001_core.sql`, `0002_categories.sql`, `0003_places.sql`, `0004_courses.sql`, `0005_bucket.sql`, `0006_bucket_categories.sql`, `0007_map_pins.sql`, `0008_feed_reviews.sql`을 순서대로 붙여넣고 Run을 누르세요. 파일마다 한 번만 실행하면 돼요. 이미 일부를 넣었다면 그다음 번호부터 실행하세요.
+2. **데이터 구조 넣기.** Supabase의 SQL Editor에 `supabase/migrations`의 `0001_core.sql`, `0002_categories.sql`, `0003_places.sql`, `0004_courses.sql`, `0005_bucket.sql`, `0006_bucket_categories.sql`, `0007_map_pins.sql`, `0008_feed_reviews.sql`, `0009_territory_social.sql`을 순서대로 붙여넣고 Run을 누르세요. 파일마다 한 번만 실행하면 돼요. 이미 일부를 넣었다면 그다음 번호부터 실행하세요.
 3. **연결 정보 넣기.** `.env.example`을 복사해 `.env.local`을 만들고, Supabase의 API Keys 화면에서 Project URL과 Publishable key를 넣으세요. 앱에서는 Secret key를 쓰지 않아요. 아래 장소 불러오기를 할 때 내 컴퓨터에서만 써요.
 4. **돌아올 주소 등록.** Supabase의 Authentication > URL Configuration에서 Site URL을 `http://localhost:3000`으로, Redirect URLs에 `http://localhost:3000/auth/callback**`을 넣으세요.
 5. **실행.**
@@ -79,6 +79,11 @@ select private.merge_places('없앨 장소 id', '남길 장소 id');
 - 사진은 Supabase Storage의 `photos` 보관함에 1440px로 줄여 넣어요. 다시 그릴 때 촬영 위치 정보가 사라져요. 무료 요금제의 보관함은 1GB라서 사진이 늘면 용량을 확인하세요.
 - 공개 후기는 날짜를 달리해 한 장소에 3번까지 쓰고, 별점은 한 팀이 한 표예요.
 - 서로 다른 세 명이 신고하면 가려져요. SQL Editor에서 `select * from content_reports where done_at is null;`로 확인하고, 문제가 없으면 `posts`나 `reviews`의 `hidden`을 `false`로 돌린 뒤 `done_at`을 채우세요.
+
+## 지역 점령
+
+- 방문 인증 10점, 장소를 적은 공개 글이 받은 좋아요 1점(글마다 30점까지)이 쌓여요. 연결한 회원은 둘이 한 팀이에요. 규칙은 `0009_territory_social.sql`의 `private.scores`에 있어요.
+- 휴대폰이 보낸 위치는 꾸며낼 수 있어요. 한 사람이 짧은 시간에 먼 곳을 여러 번 인증했는지 가끔 `checkins`를 살펴보세요. 잘못된 인증은 SQL Editor에서 지우면 점수와 주인이 다시 계산돼요.
 
 ## 카카오 로그인
 
