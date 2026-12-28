@@ -5,14 +5,14 @@ import { ActionForm } from '@/components/ActionForm'
 import { characterName } from '@/lib/characters'
 import { loadUs } from '@/lib/couple'
 
-export const metadata: Metadata = { title: '설정' }
+export const metadata: Metadata = { title: '마이' }
 export default async function Settings() {
   const { db, me, partner, couple } = await loadUs('/settings')
   const on = couple?.status === 'active' && partner
   const { data: rep } = on ? await db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null }
   return (
     <main>
-      <div className="row sp"><h1>설정</h1><Link className="btn" href="/">홈으로</Link></div>
+      <div className="row sp"><h1>마이</h1></div>
       <section className="card"><h2>내 정보</h2><div className="row sp"><p>{me.nickname}<br /><span className="s">{characterName(me.character_key)}</span></p><Link className="btn" href="/onboarding?next=/settings">바꾸기</Link></div></section>
       {on && <section className="card"><h2>대표자</h2>
         <p>지금 대표자는 {couple.rep_id === me.id ? me.nickname : partner.nickname}님이에요.<br /><span className="s">대표자는 바로 공개할 수 있고, 다른 사람이 공개하려면 대표자가 승인해야 해요.</span></p>

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { CourseView } from '@/components/CourseView'
 import { MapTabs } from '@/components/MapTabs'
 import { loadUs } from '@/lib/couple'
@@ -18,7 +17,7 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
   const adding = extra && extra.status !== 'hidden' ? { ...extra, closed: extra.status === 'closed', ours: false, saved: false, visited_on: null, checked: false } as unknown as Place : null
   return (
     <main>
-      <div className="row sp"><h1>지도</h1><Link className="btn" href="/">홈으로</Link></div>
+      <div className="row sp"><h1>지도</h1></div>
       <MapTabs at="courses" />
       <CourseView courses={data as Course[]} open={typeof q.id === 'string' ? q.id : ''} adding={adding} linked={couple?.status === 'active' && !!partner} today={today()} />
     </main>

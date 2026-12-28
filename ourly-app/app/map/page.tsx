@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { answerPublish } from './actions'
 import { ActionForm } from '@/components/ActionForm'
 import { MapTabs } from '@/components/MapTabs'
@@ -15,7 +14,7 @@ export default async function MapPage() {
   const asks = (data ?? []) as unknown as { id: string; requested_by: string; places: { name: string } | null }[]
   return (
     <main>
-      <div className="row sp"><h1>지도</h1><Link className="btn" href="/">홈으로</Link></div>
+      <div className="row sp"><h1>지도</h1></div>
       <MapTabs at="map" />
       {asks.map(a => <section className="note stack" key={a.id}>
         <p><b>{a.places?.name}</b> {rep ? '공개를 요청했어요.' : '대표자 승인을 기다리고 있어요.'}</p>

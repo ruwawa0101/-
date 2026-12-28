@@ -24,7 +24,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const pair = kinds[0] === 'peach' ? [me, partner] : [partner, me]
   return (
     <>
-      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><span className="row"><Link className="btn go" href="/map">지도</Link><Link className="btn" href="/settings">설정</Link></span></div></header>
+      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /></div></header>
       <section className="scene">
         <div className="dday">
           {couple?.since ? <><b>만난 지 {dayCount(couple.since, now).toLocaleString('ko')}일</b>{list[0] && <span>{list[0].left ? `${list[0].title}까지 D-${list[0].left}` : `오늘은 ${list[0].title}!`}</span>}</>
@@ -37,7 +37,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
       <main>
         {q.welcome && on && <p className="note" role="status">{partner.nickname}님과 연결됐어요!</p>}
         {q.ended && !on && <p className="note" role="status">연결을 끊었어요. 함께 쓴 기록은 30일 뒤에 지워져요.</p>}
-        {on && rep && rep.requested_by !== me.id && <p className="note">대표자를 바꾸자는 요청이 왔어요. <Link href="/settings">설정에서 확인</Link></p>}
+        {on && rep && rep.requested_by !== me.id && <p className="note">대표자를 바꾸자는 요청이 왔어요. <Link href="/settings">마이에서 확인</Link></p>}
         {!on && <section className="card"><h2>{couple ? '상대방을 기다리고 있어요' : '둘이 함께 써요'}</h2><InviteButton waiting={!!couple} /></section>}
         <Link className="card bucket" href="/bucket"><Heart state={sum.all && sum.done === sum.all ? 2 : sum.done ? 1 : 0} size={54} />
           <span><span className="s">{on ? '우리' : '내'} 버킷리스트</span><b>{sum.all ? `${sum.all}곳 중 ${sum.done}곳 채웠어요` : '가고 싶은 곳을 담아보세요'}</b>{sum.turn > 0 && <span className="s">내 후기를 기다리는 곳 {sum.turn}곳</span>}<span className="bar"><i style={{ width: `${sum.all ? sum.done / sum.all * 100 : 0}%` }} /></span></span></Link>

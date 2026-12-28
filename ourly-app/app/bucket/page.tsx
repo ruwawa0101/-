@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { BucketView } from '@/components/BucketView'
 import type { BucketRow, Category } from '@/lib/bucket'
 import { loadUs } from '@/lib/couple'
@@ -13,7 +12,7 @@ export default async function Bucket() {
   if (error || cats.error) throw new Error('bucket')
   return (
     <main>
-      <div className="row sp"><h1>{on ? '우리' : '내'} 버킷리스트</h1><Link className="btn" href="/">홈으로</Link></div>
+      <div className="row sp"><h1>{on ? '우리' : '내'} 버킷리스트</h1></div>
       <BucketView rows={data as BucketRow[]} cats={cats.data as Category[]} us={{ me, partner: on ? partner : null }} today={today()} />
     </main>
   )
