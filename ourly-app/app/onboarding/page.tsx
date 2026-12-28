@@ -12,7 +12,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   const { data } = await db.from('profiles').select('id, nickname, birthday, character_key').eq('id', uid).maybeSingle()
   return (
     <main>
-      <div><h1>{data ? '내 정보 바꾸기' : '반가워요!'}</h1><p className="s">이름과 생일은 연결된 상대방만 볼 수 있어요.</p></div>
+      <div><h1>{data ? '내 정보 바꾸기' : '반가워요!'}</h1><p className="s">생일은 연결된 상대방만 볼 수 있어요. 이름과 캐릭터는 공개로 쓴 글, 후기, 댓글과 점령 순위에도 보여요.</p></div>
       <ProfileForm me={(data as Profile | null) ?? undefined} next={next} maxDate={today()} suggested={next.startsWith('/invite/') ? 'butter' : 'peach'} />
     </main>
   )

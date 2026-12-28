@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { publish, report, setSaved, setVisit } from '@/app/map/actions'
+import { deletePlace, publish, report, setSaved, setVisit } from '@/app/map/actions'
 import type { State } from '@/app/actions'
 import { distance } from '@/lib/course'
 import { errorText } from '@/lib/errors'
@@ -143,10 +143,10 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
       </div>
       {say.error && <p className="err" role="alert">{say.error}</p>}
       {say.ok && <p className="s" role="status">{say.ok}</p>}
-      {adding ? <AddPlace at={at} center={() => { const v = map.current; return v && v.getZoom() >= 16 ? { lat: v.getCenter().lat(), lng: v.getCenter().lng() } : null }} onClose={() => setAdding(false)}
+      {adding ? <AddPlace onMove={(lat, lng) => { const m = maps.current, v = map.current; if (m && v) { v.setCenter(new m.LatLng(lat, lng)); if (v.getZoom() < 18) v.setZoom(18); box.current?.scrollIntoView({ block: 'nearest' }) } }} at={at} center={() => { const v = map.current; return v && v.getZoom() >= 16 ? { lat: v.getCenter().lat(), lng: v.getCenter().lng() } : null }} onClose={() => setAdding(false)}
         onDone={async id => { setAdding(false); setSay({ ok: '우리 지도에 추가했어요.' }); await reload(); const { data } = await db.rpc('our_places'); setPick((data as Place[] | null)?.find(p => p.id === id) ?? null) }}
         onUse={id => act(() => setSaved(id, true).then(r => { if (!r.error) setAdding(false); return r }))} />
-        : pick && <><PlaceCard key={pick.id} place={pick} linked={linked} today={today} busy={busy} near={shown} act={act} checkIn={checkIn} close={() => setPick(null)} />
+        : pick && <><PlaceCard key={pick.id} place={pick} linked={linked} today={today} busy={busy} near={shown} act={act} checkIn={checkIn} close={() => setPick(null)} remove={() => start(async () => { const r = await deletePlace(pick.id); if (r.error) { setSay(r); return } setPick(null); setSay(r); await reload(); router.refresh() })} />
           <BucketCard key={`b${pick.id}`} place={pick.id} us={us} today={today} onSaved={day => { setPick(p => p && { ...p, saved: true, visited_on: p.visited_on ?? (day || null) }); reload(); router.refresh() }} />
           <ReviewBox key={`r${pick.id}${pick.is_public}`} place={pick} rep={rep} linked={linked} today={today} onSaved={day => { setPick(p => p && { ...p, visited_on: p.visited_on ?? day }); reload(); router.refresh() }} /></>}
       {!adding && <section className="card">
@@ -161,9 +161,11 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
   )
 }
 
-type CardProps = { place: Place; linked: boolean; today: string; busy: boolean; near: Place[]; act: (f: () => Promise<State>, change?: (p: Place) => Place) => void; checkIn: (p: Place) => Promise<State>; close: () => void }
-function PlaceCard({ place: p, linked, today, busy, near, act, checkIn, close }: CardProps) {
+type CardProps = { place: Place; linked: boolean; today: string; busy: boolean; near: Place[]; act: (f: () => Promise<State>, change?: (p: Place) => Place) => void; checkIn: (p: Place) => Promise<State>; close: () => void; remove: () => void }
+function PlaceCard({ place: p, linked, today, busy, near, act, checkIn, close, remove }: CardProps) {
   const links = openLinks(p), [date, setDate] = useState(p.visited_on ?? today), [more, setMore] = useState(false), [same, setSame] = useState('')
+  const [mine, setMine] = useState(false), [asking, ask] = useState(false)
+  useEffect(() => { if (p.ours) createClient().rpc('can_delete_place', { place: p.id }).then(({ data }) => setMine(data === true)) }, [p.id, p.ours])
   const others = near.filter(x => x.id !== p.id && Math.abs(x.lat - p.lat) < .003 && Math.abs(x.lng - p.lng) < .004).slice(0, 20)
   return (
     <section className="card" aria-label={p.name}>
@@ -177,6 +179,7 @@ function PlaceCard({ place: p, linked, today, busy, near, act, checkIn, close }:
       <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1 }}>다녀온 날<input type="date" value={date} max={today} onChange={e => setDate(e.target.value)} /></label><button type="button" disabled={busy || !date} onClick={() => act(() => setVisit(p.id, date), x => ({ ...x, visited_on: date }))}>{p.visited_on ? '바꾸기' : '다녀왔어요'}</button></div>
       {p.visited_on && <button type="button" className="link" disabled={busy} onClick={() => act(() => setVisit(p.id, ''), x => ({ ...x, visited_on: null }))}>내 방문일 지우기</button>}
       {p.ours && linked && <button type="button" disabled={busy} onClick={() => act(() => publish(p.id, !p.is_public))}>{p.is_public ? '공개 내리기' : '모두에게 공개하기'}</button>}
+      {mine && (asking ? <div className="stack note"><p>이 장소를 지울까요? {linked ? '둘이' : '내가'} 남긴 방문일, 방문 인증, 후기, 버킷 기록과 코스에 담긴 것도 함께 사라져요. 되돌릴 수 없어요.</p><div className="row"><button type="button" className="go" disabled={busy} onClick={remove}>{busy ? '잠시만요…' : '지우기'}</button><button type="button" onClick={() => ask(false)}>취소</button></div></div> : <button type="button" className="link" onClick={() => ask(true)}>잘못 추가했어요, 장소 지우기</button>)}
       {p.is_public && <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>정보가 다른가요?</button>}
       {more && <div className="stack"><div className="row"><button type="button" disabled={busy} onClick={() => act(() => report(p.id, 'closed'))}>문을 닫았어요</button><button type="button" disabled={busy} onClick={() => act(() => report(p.id, 'wrong'))}>이름이나 위치가 달라요</button></div>
         {others.length > 0 && <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1 }}>같은 장소가 또 있어요<select value={same} onChange={e => setSame(e.target.value)}><option value="">골라주세요</option>{others.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button type="button" disabled={busy || !same} onClick={() => act(() => report(p.id, 'duplicate', same))}>알리기</button></div>}</div>}

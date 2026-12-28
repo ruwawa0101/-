@@ -13,6 +13,7 @@ const TEXT: Record<string, string> = {
   same_category: '같은 이름의 카테고리가 있어요.', category_limit: '카테고리는 20개까지 만들 수 있어요.',
   photo_count: '사진은 1장에서 5장까지 올릴 수 있어요.', too_many_posts: '하루에 30개까지 올릴 수 있어요.', private_place: '우리만 보는 장소에는 공개 후기를 쓸 수 없어요.', bad_stars: '별점을 골라주세요.',
   too_many_comments: '댓글은 하루에 100개까지 쓸 수 있어요.',
+  not_creator: '이 장소를 등록한 사람만 지울 수 있어요.',
   same_day: '이날은 이미 후기를 썼어요. 다른 날짜를 골라주세요.', review_limit: '한 장소에는 3번까지 쓸 수 있어요.',
   weak_gps: '위치가 정확하지 않아요. 하늘이 보이는 곳에서 다시 눌러주세요.',
 }

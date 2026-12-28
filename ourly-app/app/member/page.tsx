@@ -1,24 +1,30 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { CharacterImage } from '@/components/CharacterImage'
+import Link from 'next/link'
+import { Avatar } from '@/components/Avatar'
 import { FeedView } from '@/components/FeedView'
 import { FollowButton } from '@/components/FollowButton'
+import { ProfileFlag } from '@/components/ProfileFlag'
 import { Top } from '@/components/Top'
 import { loadUs } from '@/lib/couple'
 import { today } from '@/lib/dates'
+import { signPhotos } from '@/lib/feed'
+import { THEMES } from '@/lib/look'
 
 export const metadata: Metadata = { title: '회원 프로필' }
-type Member = { id: string; nickname: string; character_key: string; ours: boolean; mine: boolean; following: boolean; followers: number; followings: number; posts: number }
+type Member = { id: string; nickname: string; character_key: string; ours: boolean; mine: boolean; following: boolean; followers: number; followings: number; posts: number; bio: string; avatar: string | null; cover: string | null; frame: number; theme: number }
 export default async function MemberPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) redirect('/feed')
   const { db, me } = await loadUs('/feed'), { data } = await db.rpc('member', { who: id }), m = data as Member | null
   if (!m) return <main><Top title="회원 프로필" back="/feed?tab=all" /><p className="s">지금은 볼 수 없는 회원이에요.</p></main>
+  const urls = await signPhotos(db, [m.avatar, m.cover].filter(p => p !== null))
   return (
     <main>
-      <Top title="회원 프로필" back="/feed?tab=all" />
-      <section className="card prof"><div className="row" style={{ flexWrap: 'nowrap' }}><span className="ava big2"><CharacterImage value={m.character_key} /></span><h2 style={{ flex: 1 }}>{m.nickname}</h2>{!m.ours && <FollowButton who={m.id} first={m.following} />}</div>
-        <div className="counts"><span><b>{m.posts}</b>공개 글</span><span><b>{m.followers}</b>팔로워</span><span><b>{m.followings}</b>팔로잉</span></div></section>
+      <Top title={m.mine ? '다른 회원에게 보이는 화면' : '회원 프로필'} back={m.mine ? '/feed' : '/feed?tab=all'} />
+      <section className="card look"><div className="cover" style={{ background: THEMES[m.theme][1] }}>{m.cover && urls[m.cover] && <img src={urls[m.cover]} alt="" />}</div>
+        <Avatar big value={m.character_key} face={{ url: m.avatar ? urls[m.avatar] ?? '' : '', frame: m.frame }} /><h2>{m.nickname}</h2>{m.bio && <p>{m.bio}</p>}{m.mine ? <Link className="btn" href="/profile">프로필 꾸미기</Link> : !m.ours && <FollowButton who={m.id} first={m.following} />}
+        <div className="counts"><span><b>{m.posts}</b>공개 글</span><span><b>{m.followers}</b>팔로워</span><span><b>{m.followings}</b>팔로잉</span></div>{!m.ours && <ProfileFlag who={m.id} />}</section>
       <FeedView us={{ me, partner: null }} rep={false} ours={[]} days={null} dates={0} today={today()} fresh={false} at={null} which="member" who={m.id} open="" />
     </main>
   )

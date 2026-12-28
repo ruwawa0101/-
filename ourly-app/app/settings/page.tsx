@@ -16,7 +16,7 @@ export default async function Settings() {
     <main>
       <div className="row sp"><h1>마이</h1></div>
       <section className="card"><h2>{on ? '우리 기록' : '내 기록'}</h2><ul className="menu">{[['/bucket', '버킷리스트'], ['/feed', '피드'], ['/calendar', '캘린더'], ['/stamps', '방문 스탬프'], ['/stats', '데이트 통계'], ['/courses', '데이트 코스'], ['/territory', '지역 점령'], ['/feed?tab=follow', '팔로우한 회원의 글'], ['/alerts', '알림']].map(([h, n]) => <li key={h}><Link href={h}><span>{n}</span></Link></li>)}</ul></section>
-      <section className="card"><h2>내 정보</h2><div className="row sp"><p>{me.nickname}<br /><span className="s">{characterName(me.character_key)}</span></p><Link className="btn" href="/onboarding?next=/settings">바꾸기</Link></div></section>
+      <section className="card"><h2>내 정보</h2><div className="row sp"><p>{me.nickname}<br /><span className="s">{characterName(me.character_key)}</span></p><Link className="btn" href="/onboarding?next=/settings">바꾸기</Link></div><Link className="btn go" href="/profile">프로필 사진·소개·꾸미기</Link></section>
       {on && <section className="card"><h2>대표자</h2>
         <p>지금 대표자는 {couple.rep_id === me.id ? me.nickname : partner.nickname}님이에요.<br /><span className="s">대표자는 바로 공개할 수 있고, 다른 사람이 공개하려면 대표자가 승인해야 해요.</span></p>
         {!rep ? <ActionForm action={requestRepChange} label="바꾸자고 요청하기" primary={false} />

@@ -10,7 +10,7 @@ const TABS = [
   { href: '/', name: '우리', also: ['/calendar', '/pick', '/stamps', '/stats', '/bucket', '/alerts'], icon: 'M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19ZM9.500 20.500v-6h5v6' },
   { href: '/map', name: '지도', also: ['/courses', '/territory'], icon: PIN },
   { href: '/feed', name: '피드', also: ['/member'], icon: PIC },
-  { href: '/settings', name: '마이', also: [], icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c.6-4 3.500-6 7.500-6s6.900 2 7.500 6' },
+  { href: '/settings', name: '마이', also: ['/profile'], icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c.6-4 3.500-6 7.500-6s6.900 2 7.500 6' },
 ]
 const WRITE = [
   ['/feed?new=1', '사진 올리기', PIC],

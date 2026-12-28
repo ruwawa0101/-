@@ -5,30 +5,31 @@ import { useRouter } from 'next/navigation'
 import { korean } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import { PAGE, signPhotos, type Post } from '@/lib/feed'
+import { loadFaces, THEMES, type Face } from '@/lib/look'
 import type { Place } from '@/lib/place'
 import { createClient } from '@/lib/supabase/client'
 import type { Us } from './BucketCard'
-import { CharacterImage } from './CharacterImage'
+import { Avatar } from './Avatar'
 import { Comments } from './Comments'
 import { Flag } from './Flag'
 import { PostForm } from './PostForm'
 
 type Which = 'us' | 'all' | 'follow' | 'member'
-type Props = { us: Us; rep: boolean; ours: Place[]; days: number | null; dates: number; today: string; fresh: boolean; at: { id: string; name: string } | null; which: Which; open: string; who?: string }
-export function FeedView({ us, rep, ours, days, dates, today, fresh, at, which, open, who }: Props) {
+type Props = { us: Us; rep: boolean; ours: Place[]; days: number | null; dates: number; today: string; fresh: boolean; at: { id: string; name: string } | null; which: Which; open: string; who?: string; theme?: number }
+export function FeedView({ us, rep, ours, days, dates, today, fresh, at, which, open, who, theme = 0 }: Props) {
   const db = useMemo(() => createClient(), []), router = useRouter(), linked = !!us.partner
   const [tab, setTab] = useState<Which>(which), [posts, setPosts] = useState<Post[] | null>(null), [more, setMore] = useState(false), [urls, setUrls] = useState<Record<string, string>>({})
-  const [sel, setSel] = useState(open), [form, setForm] = useState<Post | 'new' | null>(null), [say, setSay] = useState(''), [err, setErr] = useState(''), [asking, ask] = useState(''), [talk, setTalk] = useState(open), [q, setQ] = useState('')
+  const [sel, setSel] = useState(open), [form, setForm] = useState<Post | 'new' | null>(null), [say, setSay] = useState(''), [err, setErr] = useState(''), [asking, ask] = useState(''), [talk, setTalk] = useState(open), [faces, setFaces] = useState<Record<string, Face>>({}), [q, setQ] = useState('')
   const turn = useRef(0) // 탭을 빨리 바꿔도 늦게 온 답이 섞이지 않게 한다
   const load = useCallback(async (before?: string) => {
     const n = before ? turn.current : ++turn.current
     const { data, error } = await db.rpc('feed', { which: tab, before: before ?? null, size: PAGE, who: who ?? null })
     if (n !== turn.current) return
     if (error) { setErr(errorText(error)); setPosts(p => p ?? []); return }
-    const list = data as Post[], got = await signPhotos(db, list.flatMap(p => p.photos))
+    const list = data as Post[], [got, who2] = await Promise.all([signPhotos(db, list.flatMap(p => p.photos)), loadFaces(db, [...list.map(p => p.author), ...(tab === 'us' ? [us.me.id, ...(us.partner ? [us.partner.id] : [])] : [])])])
     if (n !== turn.current) return
-    setUrls(u => ({ ...u, ...got })); setPosts(p => before ? [...p ?? [], ...list.filter(x => !p?.some(y => y.id === x.id))] : list); setMore(list.length === PAGE); setErr('')
-  }, [db, tab, who])
+    setUrls(u => ({ ...u, ...got })); setFaces(f => ({ ...f, ...who2 })); setPosts(p => before ? [...p ?? [], ...list.filter(x => !p?.some(y => y.id === x.id))] : list); setMore(list.length === PAGE); setErr('')
+  }, [db, tab, who, us.me.id, us.partner?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setPosts(null); load() }, [load])
   useEffect(() => { if (fresh) { setForm('new'); setSel(''); router.replace('/feed', { scroll: false }) } }, [fresh, router])
   const pick = (t: Which) => { setTab(t); setSel(''); setForm(null); setSay(''); setQ('') }
@@ -53,7 +54,7 @@ export function FeedView({ us, rep, ours, days, dates, today, fresh, at, which, 
   const word = q.trim().toLowerCase(), list = (posts ?? []).filter(p => !word || [p.body, p.place?.name, p.place?.address, p.day, korean(p.day)].join(' ').toLowerCase().includes(word)), wait = (posts ?? []).filter(p => p.waiting && !p.mine)
   const card = (p: Post) => (
     <article className="post" key={p.id}>
-      <header className="row" style={{ flexWrap: 'nowrap' }}><Link className="ava" href={`/member?id=${p.author}`} aria-label={`${p.nickname}님의 프로필`}><CharacterImage value={p.character_key} /></Link><div style={{ flex: 1 }}><b>{p.nickname}</b><br /><span className="s">{korean(p.day)}{p.place && <> · {p.place.name}</>}</span></div>
+      <header className="row" style={{ flexWrap: 'nowrap' }}><Link href={`/member?id=${p.author}`} aria-label={`${p.nickname}님의 프로필`}><Avatar value={p.character_key} face={faces[p.author]} /></Link><div style={{ flex: 1 }}><b>{p.nickname}</b><br /><span className="s">{korean(p.day)}{p.place && <> · {p.place.name}</>}</span></div>
         {p.ours && <span className="tag">{p.hidden ? '신고로 가려짐' : p.waiting ? '승인 기다리는 중' : p.is_public ? '모두에게' : linked ? '우리만' : '나만'}</span>}</header>
       <div className="slides" tabIndex={p.photos.length > 1 ? 0 : -1} aria-label={`사진 ${p.photos.length}장`}>{p.photos.map((f, i) => urls[f] ? <img key={f} src={urls[f]} loading="lazy" alt={`${p.nickname}님의 사진 ${i + 1}`} /> : <span key={f} className="s">사진을 불러오지 못했어요</span>)}</div>
       {p.photos.length > 1 && <p className="s" style={{ textAlign: 'center' }}>옆으로 넘겨보세요 · {p.photos.length}장</p>}
@@ -73,9 +74,9 @@ export function FeedView({ us, rep, ours, days, dates, today, fresh, at, which, 
       {tab !== 'member' && <div className="tabs" role="group" aria-label="피드">{([['us', linked ? '우리' : '나'], ['all', '모두'], ['follow', '팔로우']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}>{n}</button>)}</div>}
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
       {one ? <><button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setSel('')}>‹ 전체 보기</button>{card(one)}</> : tab === 'us' ? <>
-        <section className="card prof"><div className="row" style={{ flexWrap: 'nowrap' }}><span className="ava big2"><CharacterImage value={us.me.character_key} joy={linked} /></span>{us.partner && <span className="ava big2" style={{ marginLeft: -22 }}><CharacterImage value={us.partner.character_key} joy /></span>}
+        <section className="card prof" style={{ backgroundImage: THEMES[theme][1], color: '#5b4046' }}><div className="row" style={{ flexWrap: 'nowrap' }}><Avatar big value={us.me.character_key} joy={linked} face={faces[us.me.id]} />{us.partner && <span style={{ marginLeft: -32 }}><Avatar big value={us.partner.character_key} joy face={faces[us.partner.id]} /></span>}
           <div style={{ flex: 1 }}><h2>{us.partner ? `${us.me.nickname} ♥ ${us.partner.nickname}` : us.me.nickname}</h2><p className="s">{days ? `D+${days.toLocaleString('ko')}` : linked ? '우리의 일상, 함께해요' : '나만의 데이트 기록'}</p></div></div>
-          <div className="counts"><span><b>{dates}</b>데이트</span><span><b>{posts?.length ?? 0}{more && '+'}</b>게시물</span><span><b>{posts?.reduce((a, p) => a + p.likes, 0) ?? 0}</b>좋아요</span></div></section>
+          <div className="counts"><span><b>{dates}</b>데이트</span><span><b>{posts?.length ?? 0}{more && '+'}</b>게시물</span><span><b>{posts?.reduce((a, p) => a + p.likes, 0) ?? 0}</b>좋아요</span></div><div className="two"><Link className="btn" href="/profile">프로필 꾸미기</Link><Link className="btn" href={`/member?id=${us.me.id}`}>공개 화면</Link></div></section>
         {rep && wait.length > 0 && <div className="note stack"><p>공개 승인을 기다리는 글이 {wait.length}개 있어요.</p><button type="button" onClick={() => setSel(wait[0].id)}>확인하기</button></div>}
         <button type="button" className="go" onClick={() => setForm('new')}>사진 올리기</button>
         {(posts?.length ?? 0) > 0 && <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="우리 글 검색 (내용, 장소, 날짜)" aria-label="우리 글 검색" />}

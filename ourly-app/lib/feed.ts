@@ -18,9 +18,9 @@ export async function signPhotos(db: SupabaseClient, paths: string[]): Promise<R
   return Object.fromEntries((data ?? []).flatMap(x => x.path && x.signedUrl ? [[x.path, x.signedUrl]] : []))
 }
 
-/** 긴 쪽을 1440px로 줄여 다시 그린다. 사진에 숨어 있는 촬영 위치 정보도 이때 사라진다. */
-export async function shrink(file: Blob): Promise<Blob> {
-  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1440 / Math.max(img.width, img.height)), c = document.createElement('canvas')
+/** 긴 쪽을 max(보통 1440px)로 줄여 다시 그린다. 사진에 숨어 있는 촬영 위치 정보도 이때 사라진다. */
+export async function shrink(file: Blob, max = 1440): Promise<Blob> {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas')
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
   const g = c.getContext('2d')!
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); img.close()

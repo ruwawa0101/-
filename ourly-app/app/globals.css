@@ -106,3 +106,11 @@ button:active,.btn:active,.tabbar a:active,.tiles a:active,.strip:active,.kinds 
 details.card{display:block}details summary{font:400 18px "Jua",sans-serif;cursor:pointer;min-height:32px}details ul{padding-left:20px;margin:8px 0 0;display:grid;gap:6px}
 .talk{border-top:2px solid var(--line);padding-top:14px}.bell{position:relative}.bell i{position:absolute;right:-4px;top:-4px;min-width:22px;padding:0 6px;border-radius:99px;background:var(--red);color:var(--on);font:400 13px/22px "Jua",sans-serif;text-align:center}
 .news a{padding:10px 0;line-height:1.4}.news .fresh>span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:8px}
+
+/* 프로필 꾸미기 */
+.ava img{width:100%;height:100%;object-fit:cover;display:block}
+.look{justify-items:center;text-align:center;overflow:hidden;padding-top:0}.look .cover{width:calc(100% + 40px);height:150px;margin:0 -20px -58px}.look .cover img{width:100%;height:100%;object-fit:cover;display:block}.look .ava.big2{width:92px;height:92px;position:relative;border-width:4px}.look .ava.big2 .chr{width:108px;margin-left:-12px}.look .counts{width:100%}
+.prof .s,.prof .counts,.prof .counts b{color:#5b4046}.prof .btn{background:#fffc;color:#5b4046}
+.pickf{position:relative;cursor:pointer}.pickf input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;min-height:0;padding:0}.pickf:has(:focus-visible){outline:3px solid #5f79bd}
+.sw,.sw[aria-pressed=true]{width:46px;padding:0;border:2px solid var(--line);color:var(--sub);font-size:20px}.sw[aria-pressed=true]{outline:3px solid var(--red);outline-offset:2px}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.themes button,.themes button[aria-pressed=true]{height:64px;border-radius:18px;color:#5b4046;padding:0}.themes button[aria-pressed=true]{outline:3px solid var(--red);outline-offset:2px}

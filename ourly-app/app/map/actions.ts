@@ -58,6 +58,16 @@ export async function registerPlace(p: NewPlace): Promise<Registered> {
   return error ? { error: errorText(error) } : { ok: '우리 지도에 추가했어요.', id: data as string }
 }
 
+/** 내가 등록한 장소를 지운다. 다른 회원이 쓰고 있으면 우리 지도에서만 뺀다. */
+export async function deletePlace(id: string): Promise<State> {
+  if (!isId(id)) return bad
+  const { db } = await requireUser('/map')
+  const { data, error } = await db.rpc('delete_place', { place: id })
+  if (error) return { error: errorText(error) }
+  revalidatePath('/', 'layout')
+  return { ok: data === 'left' ? '다른 회원도 저장한 곳이라 우리 지도에서만 지웠어요.' : '장소를 지웠어요.' }
+}
+
 export async function publish(id: string, on: boolean): Promise<State> {
   if (!isId(id)) return bad
   const { db } = await requireUser('/map')
