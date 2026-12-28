@@ -16,7 +16,7 @@ export function YouTubePreview({ url, title = '유튜브 영상' }: { url: strin
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" />
-          <button onClick={() => setPlay(true)} aria-label={`${title} 재생`}>
+          <button type="button" onClick={() => setPlay(true)} aria-label={`${title} 재생`}>
             <svg viewBox="0 0 68 48" aria-hidden><rect width="68" height="48" rx="13" fill="#f03" /><path d="M27 14l18 10-18 10z" fill="#fff" /></svg>
           </button>
         </>

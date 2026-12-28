@@ -12,6 +12,7 @@ import { CATEGORIES, cluster, COLORS, openLinks, type Category, type Place } fro
 import { createClient } from '@/lib/supabase/client'
 import { AddPlace } from './AddPlace'
 import { BucketCard, type Us } from './BucketCard'
+import { PostNotes } from './PostNotes'
 import { ReviewBox } from './ReviewBox'
 
 const pinHtml = (p: Place, on: boolean) => {
@@ -20,18 +21,20 @@ const pinHtml = (p: Place, on: boolean) => {
 }
 const status = (p: Place) => [p.closed && '문 닫음', p.checked ? '방문 인증' : p.visited_on ? '다녀온 곳' : p.saved && '저장한 곳', p.is_public ? '' : '우리만 보기'].filter(Boolean).join(' · ')
 
+type Spot = { address: string; lat: number; lng: number; exact: boolean }
 const NO_PLACE = '위치를 확인하지 못했어요. 브라우저의 위치 권한을 확인해주세요.'
 
-export function MapView({ us, linked, rep, today, first = null, kindAt = '', addAt = false, findAt = false }: { us: Us; linked: boolean; rep: boolean; today: string; first?: Place | null; kindAt?: Category | ''; addAt?: boolean; findAt?: boolean }) {
+export function MapView({ us, linked, rep, located, today, first = null, kindAt = '', addAt = false, findAt = false, word = '' }: { us: Us; linked: boolean; rep: boolean; located: boolean; today: string; first?: Place | null; kindAt?: Category | ''; addAt?: boolean; findAt?: boolean; word?: string }) {
   const router = useRouter()
   const db = useMemo(() => createClient(), [])
   const box = useRef<HTMLDivElement>(null), map = useRef<NaverMap | null>(null), maps = useRef<Maps | null>(null)
   const marks = useRef<Marker[]>([]), meMark = useRef<Marker | null>(null), ask = useRef(0)
   const [ready, setReady] = useState<'wait' | 'ok' | 'fail'>(NAVER_KEY ? 'wait' : 'fail')
   const [shown, setShown] = useState<Place[]>([]), [ours, setOurs] = useState<Place[]>([]), [found, setFound] = useState<Place[] | null>(null)
-  const [q, setQ] = useState(''), [kind, setKind] = useState<Category | ''>(kindAt), [view, setView] = useState<'map' | 'ours'>(NAVER_KEY ? 'map' : 'ours')
+  const [q, setQ] = useState(word), [kind, setKind] = useState<Category | ''>(kindAt), [view, setView] = useState<'map' | 'ours'>(NAVER_KEY ? 'map' : 'ours')
   const [pick, setPick] = useState<Place | null>(first), [adding, setAdding] = useState(false), [say, setSay] = useState<State>({})
   const [at, setAt] = useState<{ lat: number; lng: number } | null>(null) // 지도 가운데. 장소를 추가할 때 주소를 찾는 데 쓴다.
+  const [spots, setSpots] = useState<Spot[]>([]), [addr, setAddr] = useState('') // 주소로 찾은 자리와, 지금 보고 있는 주소
   const [every, setEvery] = useState(false)
   const [busy, start] = useTransition()
 
@@ -73,12 +76,12 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
   // 검색: 잠깐 멈췄을 때만 찾는다.
   useEffect(() => {
     const word = q.trim()
-    if (!word) { setFound(null); return }
+    if (!word) { setFound(null); setSpots([]); return }
     let gone = false
     const t = setTimeout(async () => {
       const c = map.current?.getCenter()
-      const { data, error } = await db.rpc('search_places', { q: word, ...(c ? { near_lat: c.lat(), near_lng: c.lng() } : {}) })
-      if (!gone) { if (error) setSay({ error: errorText(error) }); setFound((data ?? []) as Place[]) }
+      const [{ data, error }, near] = await Promise.all([db.rpc('search_places', { q: word, ...(c ? { near_lat: c.lat(), near_lng: c.lng() } : {}) }), /(로|길|동|읍|면|리)( |\d|$)/.test(word) ? db.rpc('find_address', { q: word }) : { data: [] }])
+      if (!gone) { if (error) setSay({ error: errorText(error) }); setFound((data ?? []) as Place[]); setSpots(((near.data ?? []) as Spot[]).slice(0, 3)) }
     }, 300)
     return () => { gone = true; clearTimeout(t) }
   }, [q, db])
@@ -98,13 +101,14 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
       const one = g.items.length === 1 ? g.items[0] : null, pos = one ? new m.LatLng(one.lat, one.lng) : proj.fromOffsetToCoord(new m.Point(g.x, g.y))
       const mark = new m.Marker({ map: v, position: pos, title: one ? one.name : `장소 ${g.items.length}곳`, zIndex: one?.id === pick?.id ? 100 : one?.saved ? 50 : 1,
         icon: one ? { content: pinHtml(one, one.id === pick?.id), anchor: new m.Point(16, 40) } : { content: `<div class="cl">${g.items.length}</div>`, anchor: new m.Point(19, 19) } })
-      m.Event.addListener(mark, 'click', () => { if (one) { setPick(one); setSay({}) } else v.morph(pos, v.getZoom() + 2) })
+      m.Event.addListener(mark, 'click', () => { if (one) { setPick(one); setSay({}); setAddr('') } else v.morph(pos, v.getZoom() + 2) })
       return mark
     })
   }, [shown, pick, ready, adding])
 
+  const move = (s: Spot) => { setPick(null); setSay({}); setQ(''); setAddr(s.address); if (map.current && maps.current) { map.current.morph(new maps.current.LatLng(s.lat, s.lng), 18); box.current?.scrollIntoView({ block: 'nearest' }) } }
   const go = (p: Place) => {
-    setPick(p); setSay({}); setQ('')
+    setPick(p); setSay({}); setQ(''); setAddr('')
     if (map.current && maps.current) { map.current.morph(new maps.current.LatLng(p.lat, p.lng), Math.max(16, map.current.getZoom())); box.current?.scrollIntoView({ block: 'nearest' }) }
   }
   const act = (f: () => Promise<State>, change?: (p: Place) => Place) => start(async () => {
@@ -112,7 +116,10 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
     setSay(r)
     if (!r.error) { if (change) setPick(p => p && change(p)); await reload(); router.refresh() }
   })
+  const [geo, setGeo] = useState(located), [wantGeo, setWantGeo] = useState(false)
+  const allow = async () => { const { error } = await db.rpc('set_consent', { kind: 'location', on_: true }); if (error) setSay({ error: errorText(error) }); else { setGeo(true); setWantGeo(false); setSay({ ok: '동의했어요. 이제 버튼을 다시 눌러주세요.' }) } }
   const locate = async () => {
+    if (!geo) { setWantGeo(true); return }
     const c = await here(), m = maps.current, v = map.current
     if (!c) { setSay({ error: NO_PLACE }); return }
     if (!m || !v) return
@@ -123,6 +130,7 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
   }
   // 위치는 거리를 확인할 때만 보내고 저장하지 않는다.
   const checkIn = async (p: Place): Promise<State> => {
+    if (!geo) { setWantGeo(true); return { error: '위치정보 이용에 먼저 동의해주세요. 위에 안내가 있어요.' } }
     const c = await here()
     if (!c) return { error: NO_PLACE }
     const { data, error } = await db.rpc('check_in', { place: p.id, lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })
@@ -133,14 +141,15 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
   const list = (found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind)
   return (
     <>
-      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="어디로 갈까요?" aria-label="장소 검색" maxLength={30} autoFocus={findAt} />
+      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름이나 주소로 찾기" aria-label="장소와 주소 검색" maxLength={60} autoFocus={findAt} />
       <div className="chips" role="group" aria-label="종류">{(['', ...CATEGORIES] as const).map(c => <button key={c} type="button" aria-pressed={kind === c} onClick={() => setKind(c)}>{c || '전체'}</button>)}</div>
-      <div className="map" hidden={!NAVER_KEY && !!found}>
+      <div className="map" hidden={!NAVER_KEY && !!found} style={found ? { position: 'absolute', visibility: 'hidden', width: box.current?.offsetWidth } : undefined}>
         <div className="c" ref={box} />
         {ready === 'ok' && <button type="button" className="loc" onClick={locate} aria-label="내 위치 보기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500" /></svg></button>}
         {ready !== 'ok' && <div className="msg"><p>{ready === 'wait' ? '지도를 불러오는 중이에요…' : '지도를 불러오지 못했어요.'}</p>{ready === 'fail' && <p className="s">{NAVER_KEY ? '네이버 클라우드에 이 주소가 등록됐는지 확인해주세요.' : '네이버 지도 키를 아직 넣지 않았어요.'} 검색과 우리 장소는 쓸 수 있어요.</p>}</div>}
         {adding && <svg className="aim" width="40" height="50" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39C10 32 2 26 2 16a14 14 0 0 1 28 0c0 10-8 16-14 23Z" fill="#cf3d68" stroke="#fff" strokeWidth="2.500" /><circle cx="16" cy="16" r="5" fill="#fff" /></svg>}
       </div>
+      {wantGeo && <div className="note stack" role="alert" ref={e => e?.scrollIntoView({ block: 'center' })}><p><b>위치정보 이용에 동의할까요?</b><br />내 위치 보기와 방문 인증 거리 확인에만 쓰고, 좌표는 저장하지 않아요. <a href="/legal/location" target="_blank" rel="noopener">자세히 보기</a></p><div className="row"><button type="button" className="go" onClick={allow}>동의하기</button><button type="button" onClick={() => setWantGeo(false)}>안 할래요</button></div></div>}
       {say.error && <p className="err" role="alert">{say.error}</p>}
       {say.ok && <p className="s" role="status">{say.ok}</p>}
       {adding ? <AddPlace onMove={(lat, lng) => { const m = maps.current, v = map.current; if (m && v) { v.setCenter(new m.LatLng(lat, lng)); if (v.getZoom() < 18) v.setZoom(18); box.current?.scrollIntoView({ block: 'nearest' }) } }} at={at} center={() => { const v = map.current; return v && v.getZoom() >= 16 ? { lat: v.getCenter().lat(), lng: v.getCenter().lng() } : null }} onClose={() => setAdding(false)}
@@ -148,15 +157,18 @@ export function MapView({ us, linked, rep, today, first = null, kindAt = '', add
         onUse={id => act(() => setSaved(id, true).then(r => { if (!r.error) setAdding(false); return r }))} />
         : pick && <><PlaceCard key={pick.id} place={pick} linked={linked} today={today} busy={busy} near={shown} act={act} checkIn={checkIn} close={() => setPick(null)} remove={() => start(async () => { const r = await deletePlace(pick.id); if (r.error) { setSay(r); return } setPick(null); setSay(r); await reload(); router.refresh() })} />
           <BucketCard key={`b${pick.id}`} place={pick.id} us={us} today={today} onSaved={day => { setPick(p => p && { ...p, saved: true, visited_on: p.visited_on ?? (day || null) }); reload(); router.refresh() }} />
-          <ReviewBox key={`r${pick.id}${pick.is_public}`} place={pick} rep={rep} linked={linked} today={today} onSaved={day => { setPick(p => p && { ...p, visited_on: p.visited_on ?? day }); reload(); router.refresh() }} /></>}
+          <ReviewBox key={`r${pick.id}${pick.is_public}`} place={pick} rep={rep} linked={linked} today={today} onSaved={day => { setPick(p => p && { ...p, visited_on: p.visited_on ?? day }); reload(); router.refresh() }} /><PostNotes key={`p${pick.id}`} place={pick.id} title="피드에서 온 후기" /></>}
+      {!adding && !pick && !found && addr && <><div className="row sp"><p><span className="s">찾은 주소</span><br /><b>{addr}</b></p><button type="button" onClick={() => setAddr('')}>닫기</button></div><PostNotes key={addr} q={addr} title="이 주소의 피드 후기" /></>}
       {!adding && <section className="card">
         <div className="row sp">{found ? <h2>검색 결과</h2> : <div className="row"><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')} disabled={ready !== 'ok'}>지도에 보이는 곳</button><button type="button" aria-pressed={view === 'ours'} onClick={() => setView('ours')}>{linked ? '우리 장소' : '내 장소'}</button></div>}
           <button type="button" className="go" disabled={ready !== 'ok'} onClick={() => { setAdding(true); setPick(null); setSay({}); setQ('') }}>장소 추가</button></div>
         {!found && view === 'map' && <label className="check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />주변 가게도 보기</label>}
+        {found && spots.length > 0 && <div className="stack note" style={{ gap: 8 }}><b>{spots[0].exact ? '이 주소로 볼까요?' : '비슷한 주소예요'}</b>{spots.map(s => <button key={s.address} type="button" onClick={() => move(s)}>{s.address}</button>)}</div>}
         {list.length ? <ul className="places">{list.slice(0, 60).map(p => <li key={p.id}><button type="button" onClick={() => go(p)}><span className="dot" style={{ background: COLORS[p.category] }} /><span><b>{p.name}</b><br /><span className="s">{[p.category, p.address, status(p)].filter(Boolean).join(' · ')}</span></span></button></li>)}</ul>
           : <p className="s">{found ? '찾는 장소가 없어요. 지도에서 직접 추가할 수 있어요.' : view === 'ours' ? '아직 저장한 장소가 없어요.' : every ? '이 주변에는 아직 장소가 없어요.' : '이 주변에는 아직 등록된 곳이 없어요. 가고 싶은 곳을 검색해 저장하거나 직접 추가해보세요.'}</p>}
         {!found && view === 'map' && every && list.length >= 200 && <p className="s">장소가 많아서 일부만 보여요. 지도를 확대해주세요.</p>}
       </section>}
+      {!adding && found && q.trim().length > 1 && <PostNotes q={q.trim()} title="피드에서 온 후기" />}
     </>
   )
 }
