@@ -5,13 +5,24 @@ import { MapTabs } from '@/components/MapTabs'
 import { MapView } from '@/components/MapView'
 import { loadUs } from '@/lib/couple'
 import { today } from '@/lib/dates'
+import { isCategory, type Place } from '@/lib/place'
 
 export const metadata: Metadata = { title: '지도' }
-export default async function MapPage() {
-  const { db, uid, me, couple, partner } = await loadUs('/map')
+export default async function MapPage({ searchParams }: { searchParams: Promise<{ id?: string; kind?: string; add?: string; find?: string }> }) {
+  const q = await searchParams, id = /^[0-9a-f-]{36}$/.test(String(q.id)) ? String(q.id) : ''
+  const { db, uid, me, couple, partner } = await loadUs(id ? `/map?id=${id}` : '/map')
   const on = couple?.status === 'active' && !!partner, rep = on && couple.rep_id === uid
   const { data } = on ? await db.from('publish_requests').select('id, requested_by, places(name)').eq('couple_id', couple.id) : { data: [] }
   const asks = (data ?? []) as unknown as { id: string; requested_by: string; places: { name: string } | null }[]
+  // 다른 화면에서 고른 장소. 저장과 방문 표시까지 맞추려고 우리 장소에서 먼저 찾는다.
+  let first: Place | null = null
+  if (id) {
+    first = ((await db.rpc('our_places')).data as Place[] | null)?.find(p => p.id === id) ?? null
+    if (!first) {
+      const { data: p } = await db.from('places').select('id, name, category, address, lat, lng, link, starts_on, ends_on, is_public, status').eq('id', id).maybeSingle()
+      if (p && p.status !== 'hidden') first = { ...p, closed: p.status === 'closed', ours: false, saved: false, visited_on: null, checked: false } as unknown as Place
+    }
+  }
   return (
     <main>
       <div className="row sp"><h1>지도</h1></div>
@@ -22,7 +33,7 @@ export default async function MapPage() {
           {rep && <ActionForm action={answerPublish} label="승인"><input type="hidden" name="id" value={a.id} /><input type="hidden" name="agree" value="yes" /></ActionForm>}
           <ActionForm action={answerPublish} label={rep ? '거절' : '요청 취소'} primary={false}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="agree" value="no" /></ActionForm>
         </div></section>)}
-      <MapView us={{ me, partner: on ? partner : null }} linked={on} today={today()} />
+      <MapView key={`${id}${q.kind}`} first={first} kindAt={typeof q.kind === 'string' && isCategory(q.kind) ? q.kind : ''} addAt={q.add === '1'} findAt={q.find === '1'} us={{ me, partner: on ? partner : null }} linked={on} today={today()} />
     </main>
   )
 }

@@ -21,15 +21,15 @@ const status = (p: Place) => [p.closed && '문 닫음', p.checked ? '방문 인�
 
 const NO_PLACE = '위치를 확인하지 못했어요. 브라우저의 위치 권한을 확인해주세요.'
 
-export function MapView({ us, linked, today }: { us: Us; linked: boolean; today: string }) {
+export function MapView({ us, linked, today, first = null, kindAt = '', addAt = false, findAt = false }: { us: Us; linked: boolean; today: string; first?: Place | null; kindAt?: Category | ''; addAt?: boolean; findAt?: boolean }) {
   const router = useRouter()
   const db = useMemo(() => createClient(), [])
   const box = useRef<HTMLDivElement>(null), map = useRef<NaverMap | null>(null), maps = useRef<Maps | null>(null)
   const marks = useRef<Marker[]>([]), meMark = useRef<Marker | null>(null), ask = useRef(0)
   const [ready, setReady] = useState<'wait' | 'ok' | 'fail'>(NAVER_KEY ? 'wait' : 'fail')
   const [shown, setShown] = useState<Place[]>([]), [ours, setOurs] = useState<Place[]>([]), [found, setFound] = useState<Place[] | null>(null)
-  const [q, setQ] = useState(''), [kind, setKind] = useState<Category | ''>(''), [view, setView] = useState<'map' | 'ours'>(NAVER_KEY ? 'map' : 'ours')
-  const [pick, setPick] = useState<Place | null>(null), [adding, setAdding] = useState(false), [say, setSay] = useState<State>({})
+  const [q, setQ] = useState(''), [kind, setKind] = useState<Category | ''>(kindAt), [view, setView] = useState<'map' | 'ours'>(NAVER_KEY ? 'map' : 'ours')
+  const [pick, setPick] = useState<Place | null>(first), [adding, setAdding] = useState(false), [say, setSay] = useState<State>({})
   const [busy, start] = useTransition()
 
   const loadShown = useCallback(async () => {
@@ -56,12 +56,15 @@ export function MapView({ us, linked, today }: { us: Us; linked: boolean; today:
     loadNaver().then(m => {
       if (gone || !box.current) return
       maps.current = m
-      const v = map.current = new m.Map(box.current, { center: new m.LatLng(37.5446, 127.0496), zoom: 15, minZoom: 7, mapDataControl: true, scaleControl: false })
+      const v = map.current = new m.Map(box.current, { center: first ? new m.LatLng(first.lat, first.lng) : new m.LatLng(37.5446, 127.0496), zoom: first ? 16 : 15, minZoom: 7, mapDataControl: true, scaleControl: false })
       m.Event.addListener(v, 'idle', () => latest.current())
       setReady('ok'); latest.current()
     }).catch(() => { if (!gone) { setReady('fail'); setView('ours') } })
     return () => { gone = true; stop(); map.current?.destroy(); map.current = null }
   }, [])
+
+  // 아래 '작성'에서 넘어오면 장소 추가를 연다. 주소를 되돌려 다시 눌러도 열리게 한다.
+  useEffect(() => { if (addAt && ready === 'ok') { setAdding(true); setPick(null); setQ(''); router.replace('/map', { scroll: false }) } }, [addAt, ready, router])
 
   // 검색: 잠깐 멈췄을 때만 찾는다.
   useEffect(() => {
@@ -123,7 +126,7 @@ export function MapView({ us, linked, today }: { us: Us; linked: boolean; today:
   const list = (found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind)
   return (
     <>
-      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="어디로 갈까요?" aria-label="장소 검색" maxLength={30} />
+      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="어디로 갈까요?" aria-label="장소 검색" maxLength={30} autoFocus={findAt} />
       <div className="chips" role="group" aria-label="종류">{(['', ...CATEGORIES] as const).map(c => <button key={c} type="button" aria-pressed={kind === c} onClick={() => setKind(c)}>{c || '전체'}</button>)}</div>
       <div className="map" hidden={!NAVER_KEY && !!found}>
         <div className="c" ref={box} />

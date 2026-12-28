@@ -102,3 +102,22 @@ test('버킷 검색: 이름, 주소, 카테고리, 후기에서 찾는다', () =
   const ids = (q: string) => search(rows, cats, q).map(r => r.place.id).join()
   assert.deepEqual(['', '유리온실', '봄에', '창가', '성동 커피', '성동', '없음', '성동 봄에 창가'].map(ids), ['1,2', '1', '1', '2', '2', '1,2', '', ''])
 })
+
+import { cells, goal, monthMarks, nextMonth, sidoOf, spread, stats } from '../lib/recent.ts'
+test('달력: 기념일, 코스, 방문을 날짜에 표시한다', () => {
+  const src = { since: '2026-10-10', people: [{ nickname: '루루', birthday: '2000-02-29' }], events: [{ id: 'e', title: '첫 여행', on_date: '2025-01-17', yearly: true }, { id: 'f', title: '한 번', on_date: '2026-01-17', yearly: false }],
+    courses: [{ title: '산책', on_date: '2027-01-05', done_on: '2027-01-06' }], visits: [{ name: '카페', visited_on: '2027-01-06' }] }
+  const names = (ym: string, d: string) => (monthMarks(src, ym)[d] ?? []).map(x => x.title)
+  assert.deepEqual([names('2027-01', '2027-01-17'), names('2027-01', '2027-01-06'), names('2027-01', '2027-01-05')], [['만난 지 100일', '첫 여행'], ['산책', '카페'], []])
+  assert.deepEqual([names('2027-02', '2027-02-28'), names('2027-10', '2027-10-10'), names('2026-10', '2026-10-10')], [['루루의 생일'], ['1주년'], ['처음 만난 날']])
+  assert.deepEqual([nextMonth('2026-12', 1), nextMonth('2027-01', -1), cells('2027-02').filter(Boolean).length, cells('2027-01').indexOf('2027-01-01')], ['2027-01', '2026-12', 28, 5])
+})
+test('통계와 스탬프', () => {
+  const p = (id: string, category: string, visited_on: string | null, address: string, lat = 37.5, lng = 127) => ({ id, category, visited_on, address, lat, lng }) as never
+  const list = [p('1', '카페', '2026-12-01', '서울특별시 성동구 1'), p('2', '카페', '2026-12-01', '서울특별시 성동구 2', 37.51, 127.01), p('3', '산책', '2026-07-31', '부산 해운대구', 35, 129), p('4', '음식', null, '', 33, 126)]
+  const s = stats(list, [{ done_on: '2026-11-02' }, { done_on: null }], '2026-12-28')
+  assert.deepEqual([s.days, s.been, s.month, s.courses, s.kinds, s.town], [3, 3, 1, 2, [['카페', 2], ['산책', 1]], ['서울특별시 성동구', 2]])
+  assert.deepEqual(s.months, [['7월', 1], ['8월', 0], ['9월', 0], ['10월', 0], ['11월', 1], ['12월', 1]])
+  assert.deepEqual([goal(0), goal(4), goal(5), sidoOf('서울특별시 성동구'), sidoOf('제주 제주시'), sidoOf('어딘가')], [1, 5, 10, '서울', '제주', ''])
+  assert.deepEqual([spread([]).length, spread(list).length, spread([list[2]])[0].x], [0, 2, 50])
+})

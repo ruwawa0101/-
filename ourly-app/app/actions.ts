@@ -35,7 +35,7 @@ export async function createInvite(): Promise<State> {
   if (made.error) return { error: errorText(made.error) }
   const { data, error } = await db.rpc('create_invite')
   if (error) return { error: errorText(error) }
-  revalidatePath('/')
+  revalidatePath('/', 'layout')
   return { url: `${SITE_URL}/invite/${data}` }
 }
 
@@ -57,7 +57,7 @@ export async function saveSince(_: State, f: FormData): Promise<State> {
   if (error) return { error: errorText(error) }
   const { error: e } = await db.from('couples').update({ since: since || null }).eq('id', id)
   if (e) return { error: errorText(e) }
-  revalidatePath('/')
+  revalidatePath('/', 'layout')
   return { ok: '저장했어요.' }
 }
 
@@ -70,7 +70,7 @@ export async function addAnniversary(_: State, f: FormData): Promise<State> {
   if (error) return { error: errorText(error) }
   const { error: e } = await db.from('anniversaries').insert({ couple_id, title, on_date, yearly: f.get('yearly') === 'on' })
   if (e) return { error: errorText(e) }
-  revalidatePath('/')
+  revalidatePath('/', 'layout')
   return { ok: '기념일을 추가했어요.' }
 }
 
@@ -78,7 +78,7 @@ export async function deleteAnniversary(_: State, f: FormData): Promise<State> {
   const { db } = await requireUser()
   const { error } = await db.from('anniversaries').delete().eq('id', text(f, 'id'))
   if (error) return { error: errorText(error) }
-  revalidatePath('/')
+  revalidatePath('/', 'layout')
   return {}
 }
 

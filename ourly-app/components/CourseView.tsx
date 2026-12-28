@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { CourseMap } from './CourseMap'
 
 type Draft = { id?: string; seen?: number; title: string; date: string; stops: Place[] }
-type Props = { courses: Course[]; open: string; adding: Place | null; linked: boolean; today: string }
+type Props = { courses: Course[]; open: string; adding: Place | null; linked: boolean; today: string; fresh?: boolean }
 const when = (c: Course, today: string) => {
   if (c.done_on) return `${korean(c.done_on)}에 다녀왔어요`
   if (!c.on_date) return '날짜 미정'
@@ -20,7 +20,7 @@ const when = (c: Course, today: string) => {
 }
 const summary = (s: Place[]) => [`${s.length}곳`, s.length > 1 && `직선거리 ${distance(length(s))}`].filter(Boolean).join(' · ')
 
-export function CourseView({ courses, open, adding, linked, today }: Props) {
+export function CourseView({ courses, open, adding, linked, today, fresh }: Props) {
   const router = useRouter()
   const [sel, setSel] = useState(open), [draft, setDraft] = useState<Draft | null>(null), [say, setSay] = useState<State>({}), [tab, setTab] = useState<'plan' | 'done'>('plan')
   const [busy, start] = useTransition()
@@ -29,6 +29,8 @@ export function CourseView({ courses, open, adding, linked, today }: Props) {
   const edit = (d: Draft) => { setDraft(d); setSay({}); scrollTo(0, 0) }
   const from = (c: Course, extra: Place[] = []): Draft => ({ id: c.id, seen: c.version, title: c.title, date: c.on_date ?? '', stops: [...c.stops, ...extra] })
   const act = (f: () => Promise<State>, then?: () => void) => start(async () => { const r = await f(); setSay(r); if (!r.error) then?.() })
+  // 아래 '작성'에서 넘어오면 빈 코스를 연다. 주소를 되돌려 다시 눌러도 열리게 한다.
+  useEffect(() => { if (fresh) { setSel(''); edit({ title: '', date: '', stops: [] }); router.replace('/courses', { scroll: false }) } }, [fresh]) // eslint-disable-line react-hooks/exhaustive-deps
   const clear = () => { setHeld(null); router.replace('/courses', { scroll: false }) }
 
   if (draft) return <Editor first={draft} today={today} onClose={() => setDraft(null)} onSaved={(id, r) => { setDraft(null); setSel(id); setTab('plan'); setSay(r); if (held) clear() }} />
