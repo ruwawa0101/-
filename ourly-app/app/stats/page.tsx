@@ -12,9 +12,9 @@ const Bars = ({ rows, unit, max }: { rows: { name: string; n: number; color: str
 )
 export default async function Stats() {
   const { db, couple, partner } = await loadUs('/stats'), on = couple?.status === 'active' && !!partner
-  const [places, courses] = await Promise.all([db.rpc('our_places'), db.from('courses').select('done_on')])
+  const [places, courses, days] = await Promise.all([db.rpc('our_places'), db.from('courses').select('done_on'), db.rpc('our_days')])
   if (places.error || courses.error) throw new Error('stats')
-  const s = stats(places.data as Place[], courses.data ?? [], today())
+  const s = stats(places.data as Place[], courses.data ?? [], today(), (days.data ?? []) as string[])
   return (
     <main>
       <Top title={`${on ? '우리' : '내'} 데이트 통계`} />

@@ -12,10 +12,11 @@ export const metadata: Metadata = { title: '마이' }
 export default async function Settings() {
   const { db, me, partner, couple, located, news } = await loadUs('/settings')
   const on = couple?.status === 'active' && partner
-  const [{ data: rep }, { data: blocks }, { data: rank }] = await Promise.all([on ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null }, db.rpc('my_blocks'), db.from('profiles').select('rank_show').eq('id', me.id).maybeSingle()])
+  const [{ data: rep }, { data: blocks }, { data: rank }, { data: admin }] = await Promise.all([on ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null }, db.rpc('my_blocks'), db.from('profiles').select('rank_show').eq('id', me.id).maybeSingle(), db.rpc('am_admin')])
   return (
     <main>
       <div className="row sp"><h1>마이</h1></div>
+      {admin === true && <Link className="btn go" href="/admin">운영자 화면</Link>}
       <section className="card"><h2>{on ? '우리 기록' : '내 기록'}</h2><ul className="menu">{[['/bucket', '버킷리스트'], ['/feed', '피드'], ['/calendar', '캘린더'], ['/stamps', '방문 스탬프'], ['/stats', '데이트 통계'], ['/courses', '데이트 코스'], ['/territory', '지역 점령'], ['/feed?tab=follow', '팔로우한 회원의 글'], ['/alerts', '알림']].map(([h, n]) => <li key={h}><Link href={h}><span>{n}</span></Link></li>)}</ul></section>
       <section className="card"><h2>내 정보</h2><div className="row sp"><p>{me.nickname}<br /><span className="s">{characterName(me.character_key)}</span></p><Link className="btn" href="/onboarding?next=/settings">바꾸기</Link></div><Link className="btn go" href="/profile?me=1">프로필 사진·소개·꾸미기</Link></section>
       {on && <section className="card"><h2>대표자</h2>

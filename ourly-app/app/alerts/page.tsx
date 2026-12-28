@@ -10,6 +10,8 @@ type Alert = { kind: string; at: string; who: string | null; n: number; ref: str
 const line = (a: Alert): [string, string] => ({
   like: [`${a.who}님${a.n > 1 ? ` 외 ${a.n - 1}명` : ''}이 내 글을 좋아해요`, `/feed?id=${a.ref}`], comment: [`${a.who}님이 댓글을 남겼어요: ${a.title}`, `/feed?id=${a.ref}`], follow: [`${a.who}님이 나를 팔로우해요`, `/member?id=${a.ref}`],
   wait: [`${a.who}님의 글이 공개 승인을 기다려요`, `/feed?id=${a.ref}`], wait_review: [`${a.who}님이 쓴 '${a.title}' 후기가 공개 승인을 기다려요`, `/map?id=${a.ref}`], partner_post: [`${a.who}님이 새 사진을 올렸어요${a.title ? `: ${a.title}` : ''}`, `/feed?id=${a.ref}`],
+  place_ok: [`요청한 '${a.title}'이(가) 지도에 추가됐어요`, a.ref ? `/map?id=${a.ref}` : '/map'], place_no: [`요청한 '${a.title}'을(를) 추가하지 못했어요`, '/map?add=1'], place_ask: [`${a.who}님이 장소 추가를 요청했어요: ${a.title}`, '/admin'],
+  inquiry: [`${a.who}님이 문의를 보냈어요: ${a.title}`, `/member?id=${a.ref}&tab=ask`], inquiry_reply: [`${a.who}에서 답장이 왔어요: ${a.title}`, `/member?id=${a.ref}&tab=ask`],
   bucket: [`${a.who}님이 '${a.title}' 버킷 후기를 남겼어요`, `/map?id=${a.ref}`], rep: [`${a.who}님이 대표자를 바꾸자고 했어요`, '/settings'], won: [`${a.title} 점령에 성공했어요!`, '/territory'], lost: [`다른 회원이 ${a.title}의 새 주인이 됐어요`, '/territory'],
 } as Record<string, [string, string]>)[a.kind] ?? ['새 소식이 있어요', '/']
 export default async function Alerts() {

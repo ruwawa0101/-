@@ -63,15 +63,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <Link className="mapcard" href="/map"><MiniMap places={ours} /><span>주변 데이트 장소 보기 ›</span></Link>
           <p className="s">{ours.length ? `${on ? '우리' : '내'} 장소 ${ours.length}곳 중 ${been.length}곳에 다녀왔어요` : '가고 싶은 곳을 저장하면 여기에 모여요'}</p></section>
         <section className="stack"><div className="row sp"><h2>OUR FEED</h2><Link className="more" href="/feed">전체 보기 ›</Link></div>
-          {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
+          {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
         <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
         <section className="stack"><div className="row sp"><h2>오늘 이런 데이트 어때요?</h2><Link className="more" href="/pick">랜덤 뽑기 ›</Link></div>
           {ideas.length ? <div className="ideas">{ideas.map(p => { const left = p.ends_on ? daysBetween(now, p.ends_on) : -1; return <Link key={p.id} href={`/map?id=${p.id}`}><span style={{ color: TONE[p.category][0], background: TONE[p.category][1] }}><CatIcon of={p.category} size={44} /><i>{p.ends_on ? left ? `${left}일 남음` : '오늘까지' : p.category}</i></span><b>{p.name}</b><span className="s">{area(p)}</span></Link> })}</div>
             : <p className="s">새로운 장소를 준비하고 있어요. 지도에서 직접 추가할 수도 있어요.</p>}</section>
-        <section className="stack"><h2>{on ? '둘이 같이' : '더 둘러보기'}</h2><div className="tiles four">
+        <section className="stack"><h2>{on ? '둘이 같이' : '더 둘러보기'}</h2><div className="tiles four" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
           <Link href="/pick"><Line d="M4 8.500A4.500 4.500 0 0 1 8.500 4h7A4.500 4.500 0 0 1 20 8.500v7a4.500 4.500 0 0 1-4.500 4.500h-7A4.500 4.500 0 0 1 4 15.500ZM8.500 8.500h.1M15.500 15.500h.1M12 12h.1M15.500 8.500h.1M8.500 15.500h.1" />랜덤 추천</Link>
           <Link href="/stamps"><Line d="M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17ZM8.500 12.300l2.500 2.500 4.500-5" />스탬프</Link>
           <Link href="/stats"><Line d="M5 20v-7M12 20V5M19 20v-10" />{on ? '우리' : '내'} 통계</Link>
+          <Link href="/courses"><Line d="M6 20.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM18 8.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM8.500 18H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6" />데이트 코스</Link>
+          <Link href="/been"><Line d="M4 6.500l5-2 6 2 5-2v13l-5 2-6-2-5 2ZM9 4.500v13M15 6.500v13" />지도 채우기</Link>
           <Link href="/territory"><Line d="M7 4h10v5a5 5 0 0 1-10 0ZM7 6H4c0 3 1 4.500 3.500 5M17 6h3c0 3-1 4.500-3.500 5M12 14v4M8.500 20h7" />점령 지도</Link></div></section>
       </main>
     </>
