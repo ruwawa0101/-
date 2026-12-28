@@ -7,7 +7,7 @@ import type { State } from '@/app/actions'
 import { distance } from '@/lib/course'
 import { errorText } from '@/lib/errors'
 import { here } from '@/lib/here'
-import { loadNaver, NAVER_KEY, type Maps, type Marker, type NaverMap } from '@/lib/naver'
+import { loadNaver, watchDenied, NAVER_KEY, type Maps, type Marker, type NaverMap } from '@/lib/naver'
 import { CATEGORIES, cluster, COLORS, openLinks, type Category, type Place } from '@/lib/place'
 import { createClient } from '@/lib/supabase/client'
 import { AddPlace } from './AddPlace'
@@ -52,6 +52,7 @@ export function MapView({ us, linked, today }: { us: Us; linked: boolean; today:
   useEffect(() => {
     if (!NAVER_KEY) return
     let gone = false
+    const stop = watchDenied(() => { if (!gone) { setReady('fail'); setView('ours') } })
     loadNaver().then(m => {
       if (gone || !box.current) return
       maps.current = m
@@ -59,7 +60,7 @@ export function MapView({ us, linked, today }: { us: Us; linked: boolean; today:
       m.Event.addListener(v, 'idle', () => latest.current())
       setReady('ok'); latest.current()
     }).catch(() => { if (!gone) { setReady('fail'); setView('ours') } })
-    return () => { gone = true; map.current?.destroy(); map.current = null }
+    return () => { gone = true; stop(); map.current?.destroy(); map.current = null }
   }, [])
 
   // 검색: 잠깐 멈췄을 때만 찾는다.

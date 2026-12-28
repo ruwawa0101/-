@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { loadNaver, NAVER_KEY, type Maps, type Marker, type NaverMap } from '@/lib/naver'
+import { loadNaver, watchDenied, NAVER_KEY, type Maps, type Marker, type NaverMap } from '@/lib/naver'
 import type { Place } from '@/lib/place'
 
 /** 번호가 붙은 핀을 순서대로 이어 보여준다. 지도를 쓸 수 없으면 아무것도 그리지 않는다. */
@@ -10,12 +10,13 @@ export function CourseMap({ stops }: { stops: Place[] }) {
   useEffect(() => {
     if (!NAVER_KEY) return
     let gone = false
+    const stop = watchDenied(() => { if (!gone) setOff(true) })
     loadNaver().then(m => {
       if (gone || !box.current) return
       map.current = new m.Map(box.current, { center: new m.LatLng(37.5446, 127.0496), zoom: 14, minZoom: 7, mapDataControl: true, scaleControl: false })
       setMaps(m)
     }).catch(() => { if (!gone) setOff(true) })
-    return () => { gone = true; map.current?.destroy(); map.current = null }
+    return () => { gone = true; stop(); map.current?.destroy(); map.current = null }
   }, [])
   const key = stops.map(s => s.id).join()
   useEffect(() => {

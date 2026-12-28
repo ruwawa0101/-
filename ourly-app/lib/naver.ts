@@ -16,13 +16,20 @@ export type Maps = {
 }
 declare global { interface Window { naver?: { maps?: Maps }; navermap_authFailure?: () => void } }
 
-let wait: Promise<Maps> | null = null
+let wait: Promise<Maps> | null = null, denied = false
+const onDenied = new Set<() => void>()
+/** 네이버는 지도를 그리기 시작한 뒤에 키를 거절하기도 한다. 그때 알려준다. */
+export function watchDenied(f: () => void) {
+  if (denied) f()
+  onDenied.add(f)
+  return () => { onDenied.delete(f) }
+}
 /** 네이버 지도를 한 번만 불러온다. 키나 주소 등록이 잘못되면 실패한다. */
 export function loadNaver(): Promise<Maps> {
   if (window.naver?.maps?.Map) return Promise.resolve(window.naver.maps)
   return wait ??= new Promise<Maps>((ok, fail) => {
     const no = (m: string) => { wait = null; fail(new Error(m)) }
-    window.navermap_authFailure = () => no('auth')
+    window.navermap_authFailure = () => { denied = true; no('auth'); onDenied.forEach(f => f()) }
     const s = document.createElement('script')
     s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(NAVER_KEY)}`
     s.async = true
