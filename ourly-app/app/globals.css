@@ -114,3 +114,13 @@ details.card{display:block}details summary{font:400 18px "Jua",sans-serif;cursor
 .pickf{position:relative;cursor:pointer}.pickf input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;min-height:0;padding:0}.pickf:has(:focus-visible){outline:3px solid #5f79bd}
 .sw,.sw[aria-pressed=true]{width:46px;padding:0;border:2px solid var(--line);color:var(--sub);font-size:20px}.sw[aria-pressed=true]{outline:3px solid var(--red);outline-offset:2px}
 .themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.themes button,.themes button[aria-pressed=true]{height:64px;border-radius:18px;color:#5b4046;padding:0}.themes button[aria-pressed=true]{outline:3px solid var(--red);outline-offset:2px}
+
+/* 가입과 약관 */
+.way{height:auto;display:grid;justify-items:start;gap:8px;text-align:left;padding:20px;border:2px solid var(--line);border-radius:26px;background:var(--card);font-family:inherit;line-height:1.45}.way.main{border-color:var(--red)}.way b{font:400 22px "Jua",sans-serif}.way i{background:var(--soft);border-radius:99px;padding:2px 12px;font-size:14px;font-style:normal}
+label.check.every{background:var(--soft);border-radius:18px;padding:4px 14px;min-height:54px}.term details{padding-left:34px;font-size:14px}.term summary{font:inherit;color:var(--sub);text-decoration:underline;text-underline-offset:4px;min-height:36px}.term a{display:inline-block;padding:8px 0}
+.legal section{display:grid;gap:6px}.legal h2{font-size:19px}.legal ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.tour{border-radius:24px;display:grid;place-items:center;height:210px}
+
+/* 우리 프로필, 유튜브, 피드에서 온 후기 */
+.chan .btn{min-height:40px;padding:4px 14px;font-size:15px;overflow-wrap:anywhere}.look .chan{justify-content:center}.prof{overflow:hidden}.pcov{display:block;width:calc(100% + 40px);max-width:none;height:130px;object-fit:cover;margin:-20px -20px 0}
+.minis{display:flex;gap:8px;overflow-x:auto;padding:6px 0}.minis img{width:112px;height:112px;object-fit:cover;border-radius:16px;flex:none}.revs li>div{min-width:0;flex:1}.shots em{position:absolute;left:8px;bottom:8px;font-style:normal;font-size:13px;line-height:26px;width:26px;text-align:center;background:#fff;color:#c4002b;border-radius:99px}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 import { ProfileForm } from '@/components/ProfileForm'
 import type { Profile } from '@/lib/couple'
 import { today } from '@/lib/dates'
@@ -9,6 +10,8 @@ export const metadata: Metadata = { title: '내 정보' }
 export default async function Onboarding({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const q = await searchParams, next = safeNext(typeof q.next === 'string' ? q.next : '/')
   const { db, uid } = await requireUser(`/onboarding?next=${encodeURIComponent(next)}`)
+  const { data: agreed } = await db.from('agreements').select('version').maybeSingle()
+  if (!agreed) redirect(`/welcome?next=${encodeURIComponent(`/onboarding?next=${encodeURIComponent(next)}`)}`)
   const { data } = await db.from('profiles').select('id, nickname, birthday, character_key').eq('id', uid).maybeSingle()
   return (
     <main>

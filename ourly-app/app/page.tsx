@@ -18,7 +18,7 @@ const Line = ({ d, dash }: { d: string; dash?: boolean }) => <svg viewBox="0 0 2
 const CAL = 'M4 8.500A3.500 3.500 0 0 1 7.500 5h9A3.500 3.500 0 0 1 20 8.500v8a3.500 3.500 0 0 1-3.500 3.500h-9A3.500 3.500 0 0 1 4 16.500ZM4 10h16M8 3v4M16 3v4M8.500 14h.1M12 14h.1M15.500 14h.1'
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string; ended?: string }> }) {
-  const q = await searchParams, { db, me, partner, couple } = await loadUs()
+  const q = await searchParams, { db, me, partner, couple, way } = await loadUs()
   const now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
   const [events, plans, bucket, mine, rep, popups, feed, news] = await Promise.all([
@@ -35,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const towns = ours.map(p => sidoOf(p.address)).filter(Boolean), town = [...new Set(towns)].sort((a, b) => towns.filter(t => t === b).length - towns.filter(t => t === a).length)[0] ?? '서울'
   const h = createHash('md5').update(now + me.id).digest('hex'), start = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`
   const near = () => db.from('places').select(pick).eq('is_public', true).eq('status', 'open').neq('category', '팝업').in('sido', sidoNames(town)).order('id').limit(12)
-  const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, shots.map(p => p.photos[0]))])
+  const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, shots.flatMap(p => p.photos.slice(0, 1)))])
   const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
   const sum = bucketSum((bucket.data ?? []) as BucketRow[], !!on, now)
@@ -50,12 +50,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 4H142C190 4 204 36 222 66L170 96H30A28 28 0 0 1 2 68V32A28 28 0 0 1 30 4Z" fill="light-dark(#fff0f4,#4d3841)" /><path d="M206 14c-6-3-9-6-8.500-10 .5-3 5-4.500 7-1 1-4 6-4 7-.5 1 4-1.500 8-5.500 11.500Z" fill="#f58bab" /></svg>
           <div className="duo2">{together ? <img src="/characters/couple.webp" alt="" width={944} height={463} /> : <><CharacterImage value={me.character_key} joy={!!on} /><span className={on ? '' : 'off'}><CharacterImage value={other} joy={!!on} /></span></>}</div>
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 96H128C172 93 200 84 240 80 284 76 326 80 358 86V92C330 95 300 96 260 96Z" fill="light-dark(#fee6ed,#4a363e)" /><path d="M134 95C172 93 200 84 240 80 284 76 326 80 358 86" fill="none" stroke="light-dark(#ee86a4,#c4687f)" strokeWidth="2.400" strokeLinecap="round" /></svg>
-          <Link href="/calendar">{couple?.since ? <><b>D+{dayCount(couple.since, now).toLocaleString('ko')}</b><span>{on ? `${me.nickname} ♥ ${partner.nickname}` : '처음 만난 날부터'}</span></> : <><b className="sm">만난 날 등록하기 ›</b><span>디데이가 자동으로 채워져요</span></>}</Link>
+          <Link href="/calendar">{couple?.since ? <><b>D+{dayCount(couple.since, now).toLocaleString('ko')}</b><span>{on ? couple.name || `${me.nickname} ♥ ${partner.nickname}` : '처음 만난 날부터'}</span></> : <><b className="sm">만난 날 등록하기 ›</b><span>디데이가 자동으로 채워져요</span></>}</Link>
         </section>
         {q.welcome && on && <p className="note" role="status">{partner.nickname}님과 연결됐어요!</p>}
         {q.ended && !on && <p className="note" role="status">연결을 끊었어요. 함께 쓴 기록은 30일 뒤에 지워져요.</p>}
         {on && rep.data && rep.data.requested_by !== me.id && <p className="note">대표자를 바꾸자는 요청이 왔어요. <Link href="/settings">마이에서 확인</Link></p>}
-        {!on && <section className="card"><h2>{couple ? '상대방을 기다리고 있어요' : '둘이 함께 써요'}</h2><InviteButton waiting={!!couple} /></section>}
+        {!on && (way === 'solo' && !couple ? <details className="card"><summary>연인이 있나요? 우리로 연결하기</summary><p className="s" style={{ margin: '8px 0' }}>초대 링크를 보내면 디데이, 사진, 버킷리스트를 둘이 함께 쓸 수 있어요.</p><InviteButton waiting={false} /></details> : <section className="card"><h2>{couple ? '상대방을 기다리고 있어요' : '둘이 함께 써요'}</h2><InviteButton waiting={!!couple} /></section>)}
         <Link className="strip" href="/bucket"><Heart state={sum.all && sum.done === sum.all ? 2 : sum.done ? 1 : 0} size={50} />
           <span><span className="s">{on ? '우리' : '내'} 버킷리스트</span><b>{sum.all ? `${sum.all}곳 중 ${sum.done}곳 채웠어요` : '가고 싶은 곳을 담아보세요'}</b>{sum.turn > 0 && <span className="s">내 후기를 기다리는 곳 {sum.turn}곳</span>}<span className="bar"><i style={{ width: `${sum.all ? sum.done / sum.all * 100 : 0}%` }} /></span></span><span aria-hidden="true">›</span></Link>
         <nav className="kinds" aria-label="장소 종류">{KINDS.map(c => <Link key={c} href={`/map?kind=${encodeURIComponent(c)}`} style={{ color: TONE[c][0], background: TONE[c][1] }}><CatIcon of={c} />{c}</Link>)}</nav>
@@ -63,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <Link className="mapcard" href="/map"><MiniMap places={ours} /><span>주변 데이트 장소 보기 ›</span></Link>
           <p className="s">{ours.length ? `${on ? '우리' : '내'} 장소 ${ours.length}곳 중 ${been.length}곳에 다녀왔어요` : '가고 싶은 곳을 저장하면 여기에 모여요'}</p></section>
         <section className="stack"><div className="row sp"><h2>OUR FEED</h2><Link className="more" href="/feed">전체 보기 ›</Link></div>
-          {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
+          {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
         <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
         <section className="stack"><div className="row sp"><h2>오늘 이런 데이트 어때요?</h2><Link className="more" href="/pick">랜덤 뽑기 ›</Link></div>
           {ideas.length ? <div className="ideas">{ideas.map(p => { const left = p.ends_on ? daysBetween(now, p.ends_on) : -1; return <Link key={p.id} href={`/map?id=${p.id}`}><span style={{ color: TONE[p.category][0], background: TONE[p.category][1] }}><CatIcon of={p.category} size={44} /><i>{p.ends_on ? left ? `${left}일 남음` : '오늘까지' : p.category}</i></span><b>{p.name}</b><span className="s">{area(p)}</span></Link> })}</div>

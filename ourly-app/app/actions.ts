@@ -19,14 +19,14 @@ export async function saveProfile(_: State, f: FormData): Promise<State> {
   if (birthday && (!isDate(birthday) || birthday > today() || birthday < '1900-01-01')) return { error: '생일을 확인해주세요.' }
   if (!isCharacterKey(character_key)) return { error: '캐릭터를 골라주세요.' }
   const row = { nickname, birthday: birthday || null, character_key }
-  const { data, error } = await db.from('profiles').update(row).eq('id', uid).select('id')
+  const next = safeNext(text(f, 'next')), { data, error } = await db.from('profiles').update(row).eq('id', uid).select('id')
   if (error) return { error: errorText(error) }
   if (!data.length) {
     const { error: e } = await db.from('profiles').insert({ id: uid, ...row })
     if (e) return { error: errorText(e) }
   }
   revalidatePath('/', 'layout')
-  redirect(safeNext(text(f, 'next')))
+  redirect(data.length ? next : `/hello?next=${encodeURIComponent(next)}`)
 }
 
 export async function createInvite(): Promise<State> {
