@@ -1,20 +1,23 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import type { View } from '@/lib/crop'
 import { errorText } from '@/lib/errors'
 import { MAX_PHOTOS, shrink, type Post } from '@/lib/feed'
 import type { Place } from '@/lib/place'
 import { MAX_VIDEOS, youtubeId, youtubeIds } from '@/lib/youtube'
 import { createClient } from '@/lib/supabase/client'
+import { Cropper } from './Cropper'
 import { YouTubePreview } from './YouTubePreview'
 
-type Pic = { url: string; path?: string; blob?: Blob }
+/** src는 자르기 전 사진. 다시 맞출 때 쓴다. */
+type Pic = { url: string; path?: string; blob?: Blob; src?: Blob; view?: View }
 type Spot = { id: string; name: string }
 type Props = { uid: string; now?: Post; urls: Record<string, string>; ours: Place[]; at: Spot | null; linked: boolean; today: string; onClose: () => void; onSaved: (text: string) => void }
 export function PostForm({ uid, now, urls, ours, at, linked, today, onClose, onSaved }: Props) {
   const db = useMemo(() => createClient(), []), file = useRef<HTMLInputElement>(null)
   const [pics, setPics] = useState<Pic[]>(now?.photos.map(path => ({ path, url: urls[path] ?? '' })) ?? []), [body, setBody] = useState(now?.body ?? ''), [day, setDay] = useState(now?.day ?? today)
   const [spot, setSpot] = useState<Spot | null>(now ? now.place : at), [q, setQ] = useState(''), [found, setFound] = useState<Place[]>([]), [open, setOpen] = useState(now?.is_public ?? false)
-  const [busy, setBusy] = useState(''), [err, setErr] = useState('')
+  const [crop, setCrop] = useState<Pic | null>(null), [busy, setBusy] = useState(''), [err, setErr] = useState('')
   const [tubes, setTubes] = useState(now?.videos.length ? now.videos.map(v => `https://youtu.be/${v}`) : ['']), [addr, setAddr] = useState(now?.address ?? ''), [want, setWant] = useState(''), [hits, setHits] = useState<string[]>([])
   // 주소를 적으면 가게 주소에서 찾아 정확한 표기를 골라 쓸 수 있게 한다.
   useEffect(() => {
@@ -35,7 +38,7 @@ export function PostForm({ uid, now, urls, ours, at, linked, today, onClose, onS
     const list = [...e.target.files ?? []].slice(0, MAX_PHOTOS - pics.length)
     e.target.value = ''; setErr(''); setBusy('사진 준비 중…')
     const out: Pic[] = []
-    for (const f of list) try { const blob = await shrink(f), url = URL.createObjectURL(blob); made.current.push(url); out.push({ blob, url }) } catch { setErr('열 수 없는 사진이 있어요. JPG나 PNG로 바꿔서 올려주세요.') }
+    for (const f of list) try { const [blob, src] = await Promise.all([shrink(f), shrink(f, 2400)]), url = URL.createObjectURL(blob); made.current.push(url); out.push({ blob, url, src }) } catch { setErr('열 수 없는 사진이 있어요. JPG나 PNG로 바꿔서 올려주세요.') }
     setPics(p => [...p, ...out]); setBusy('')
   }
   const save = async () => {
@@ -63,8 +66,10 @@ export function PostForm({ uid, now, urls, ours, at, linked, today, onClose, onS
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); save() }}>
       <h2>{now ? '글 고치기' : '사진·영상 올리기'}</h2>
-      <div className="pics">{pics.map((p, i) => <div key={p.url + i}><img src={p.url} alt={`고른 사진 ${i + 1}`} /><button type="button" aria-label={`사진 ${i + 1} 빼기`} onClick={() => setPics(pics.filter((_, j) => j !== i))}>×</button></div>)}
+      <div className="pics">{pics.map((p, i) => <div key={p.url + i}><button type="button" className="fit" aria-label={`사진 ${i + 1} 크기와 위치 맞추기`} disabled={!!busy} onClick={() => setCrop(p)}><img src={p.url} alt={`고른 사진 ${i + 1}`} /><span>맞추기</span></button><button type="button" aria-label={`사진 ${i + 1} 빼기`} onClick={() => setPics(pics.filter((_, j) => j !== i))}>×</button></div>)}
         {pics.length < MAX_PHOTOS && <button type="button" className="plus" disabled={!!busy} onClick={() => file.current?.click()}>+<span>{pics.length}/{MAX_PHOTOS}</span></button>}</div>
+      {pics.length > 0 && <p className="s">사진을 누르면 크기와 위치를 맞출 수 있어요. 첫 사진이 피드에 대표로 보여요.</p>}
+      {crop && <Cropper src={crop.src ?? crop.url} first={crop.view} width={1440} height={1440} onClose={() => setCrop(null)} onDone={(blob, view) => { const url = URL.createObjectURL(blob); made.current.push(url); setPics(l => l.map(p => p === crop ? { blob, url, src: crop.src, view: crop.src && view } : p)); setCrop(null) }} />}
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={add} />
       <label>내용<textarea rows={4} maxLength={1000} value={body} onChange={e => setBody(e.target.value)} placeholder="오늘 데이트는 어땠나요?" /></label>
       {tubes.map((t, i) => { const id = youtubeId(t); return <div key={i} className="stack" style={{ gap: 8 }}>
