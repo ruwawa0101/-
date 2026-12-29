@@ -1,21 +1,22 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { fill, type Category, type Note } from '@/lib/bucket'
+import { fill, type Category, type Goal, type Note } from '@/lib/bucket'
 import type { Profile } from '@/lib/couple'
 import { korean } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import { createClient } from '@/lib/supabase/client'
+import { BucketMore } from './BucketMore'
 import { CategoryPick } from './CategoryPick'
 import { CharacterImage } from './CharacterImage'
 import { Heart } from './Heart'
 
 export type Us = { me: Profile; partner: Profile | null }
 type Draft = { id: string | null; day: string; body: string }
-type Props = { place: string; title?: string; us: Us; today: string; onSaved: (day: string) => void; onClose?: () => void; name?: string | null; onGone?: (text: string) => void }
+type Props = { goal?: Goal | null; place: string; title?: string; us: Us; today: string; onSaved: (day: string) => void; onClose?: () => void; name?: string | null; onGone?: (text: string) => void }
 
 /** onGone이 있으면(버킷 화면) 이름을 붙이고 버킷에서 뺄 수 있다. 한 장소의 버킷 후기. 우리 둘(혼자면 나)에게만 보인다. */
-export function BucketCard({ place, title, us: { me, partner }, today, onSaved, onClose, name, onGone }: Props) {
+export function BucketCard({ goal, place, title, us: { me, partner }, today, onSaved, onClose, name, onGone }: Props) {
   const db = useMemo(() => createClient(), []), linked = !!partner
   const [notes, setNotes] = useState<Note[] | null>(null), [draft, setDraft] = useState<Draft | null>(null), [asking, ask] = useState('')
   const [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, start] = useTransition()
@@ -59,6 +60,7 @@ export function BucketCard({ place, title, us: { me, partner }, today, onSaved, 
         <p className="s">한 장소에 하나씩 남겨요.</p>
         <div className="row"><button className="go" disabled={busy || !draft.day}>{busy ? '잠시만요…' : draft.id ? '고치기' : '남기기'}</button><button type="button" onClick={() => { setDraft(null); setErr('') }}>취소</button></div></form>
         : <ul className="notes">{row(me, true, mine[0])}{partner && row(partner, false, notes.find(n => !n.mine))}</ul>}
+      {!draft && goal !== undefined && <BucketMore item={place} goal={goal ?? undefined} done={state === 2} who={linked && !notes.some(n => !n.mine) ? partner!.nickname : null} onSaved={() => onSaved('')} />}
       {!draft && <CategoryPick cats={cats} value={cats.filter(c => c.places.includes(place)).map(c => c.id)} linked={linked} busy={busy} onPick={(id, n) => run(() => db.rpc('set_bucket_category', { category: id, place }), id ? `'${n}'에 담았어요.` : '카테고리에서 뺐어요.')} />}
       <p className="s">{linked ? '우리 둘만' : '나만'} 볼 수 있어요. 공개 후기와 별점에는 들어가지 않아요.</p>
       {onGone && !draft && (called !== null ? <form className="stack" onSubmit={e => { e.preventDefault(); run(() => db.rpc('name_bucket', { place, title: called }), called.trim() ? '이름을 바꿨어요.' : '장소 이름으로 보여요.') }}><label>버킷 이름<input value={called} maxLength={40} onChange={e => setCalled(e.target.value)} placeholder="예: 온실에서 차 마시기" /></label><p className="s">비워두면 장소 이름만 보여요.</p><div className="row"><button className="go" disabled={busy}>저장</button><button type="button" onClick={() => setCalled(null)}>취소</button></div></form>

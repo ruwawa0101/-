@@ -13,10 +13,11 @@ export const line = (a: Alert): [string, string] => ({
   tier: [`축하해요! ${TIERS[a.n]} 등급이 됐어요`, '/grade'], tier_no: [`등급 신청이 통과하지 못했어요: ${a.title}`, '/grade'], pass: [`체험권을 받았어요. ${a.title && korean(a.title)}까지 쓸 수 있어요`, '/grade'], tier_ask: [`${a.who}님이 등급을 신청했어요`, '/admin?tab=grades'],
   reply: [`${a.who}님이 내 댓글에 답글을 남겼어요: ${a.title}`, `/feed?id=${a.ref}`], rejoin: [`${a.who}님이 다시 연결하자고 했어요`, '/settings#link'], try: ['알림이 잘 와요! 앱을 꺼도 새 소식을 알려드릴게요.', '/alerts'],
   notice: [`공지: ${a.title}`, '/help'], feedback: [`보낸 요청에 답이 왔어요${a.title ? `: ${a.title}` : ''}`, '/help?tab=ask'], feedback_ask: [`${a.who}님의 요청: ${a.title}`, '/admin?tab=notices'], report_ask: [`확인할 신고가 ${a.n}개 있어요`, '/admin?tab=reports'], place_report_ask: [`확인할 장소 정보 신고가 ${a.n}개 있어요`, '/admin?tab=places'], stopped: [`공개 활동이 정지됐어요: ${a.title}`, '/help?tab=ask'],
+  nudge: [`👉 ${a.who}님이 콕! '${a.title}' 같이 채워요`, `/bucket?id=${a.ref}`], space: [`무료 저장 공간이 ${a.n}% 찼어요`, '/admin'],
   bucket: [`${a.who}님이 '${a.title}' 버킷 후기를 남겼어요`, `/map?id=${a.ref}`], rep: [`${a.who}님이 대표자를 바꾸자고 했어요`, '/settings#link'], won: [`${a.title} 점령에 성공했어요!`, '/territory'], lost: [`다른 회원이 ${a.title}의 새 주인이 됐어요`, '/territory'],
 } as Record<string, [string, string]>)[a.kind] ?? ['새 소식이 있어요', '/']
 
-export type Days = { at?: number[]; since: string | null; wed?: string | null; people: { nickname: string; birthday: string | null }[]; events: { id: string; title: string; on_date: string; yearly: boolean }[]; courses: { id: string; title: string; on_date: string }[]; popups: { id: string; name: string; left: number }[] }
+export type Days = { at?: number[]; goals?: { id: string; title: string; day: string; done: boolean }[]; since: string | null; wed?: string | null; people: { nickname: string; birthday: string | null }[]; events: { id: string; title: string; on_date: string; yearly: boolean }[]; courses: { id: string; title: string; on_date: string }[]; popups: { id: string; name: string; left: number }[] }
 export type Load = { subs: { id: string; endpoint: string; p256dh: string; auth: string }[]; quiet: boolean; list?: Alert[]; days?: Days }
 export type Note = { body: string; url: string }
 export const popupLine = (p: { name: string; left: number }) => p.left ? `저장한 팝업 '${p.name}'이(가) ${p.left}일 뒤에 끝나요` : `저장한 팝업 '${p.name}'이(가) 오늘 끝나요`
@@ -24,7 +25,7 @@ const WHEN: Record<number, string> = { 7: '일주일 뒤', 3: '3일 뒤', 1: '�
 /** 휴대폰에 보낼 알림. 한꺼번에 많으면 하나로 묶고, 내용 숨기기를 켰으면 무슨 일인지 적지 않는다. */
 export function notes(l: Load, today: string): Note[] {
   const all: Note[] = [...(l.list ?? []).map(a => { const [body, url] = line(a); return { body, url } }),
-    ...(l.days ? [...upcoming(l.days, today).filter(e => (l.days!.at ?? [7, 1, 0]).includes(e.left)).map(e => ({ body: `${WHEN[e.left] ?? `${e.left}일 뒤`}: ${e.title}`, url: e.course ? `/courses?id=${e.course}` : '/calendar' })), ...l.days.popups.filter(p => [3, 0].includes(p.left)).map(p => ({ body: popupLine(p), url: `/map?id=${p.id}` }))] : [])]
+    ...(l.days ? [...upcoming(l.days, today).filter(e => (l.days!.at ?? [7, 1, 0]).includes(e.left)).map(e => ({ body: `${WHEN[e.left] ?? `${e.left}일 뒤`}: ${e.title}`, url: e.course ? `/courses?id=${e.course}` : e.bucket ? `/bucket?id=${e.bucket}` : '/calendar' })), ...l.days.popups.filter(p => [3, 0].includes(p.left)).map(p => ({ body: popupLine(p), url: `/map?id=${p.id}` }))] : [])]
   if (!all.length) return []
   if (l.quiet) return [{ body: '새 소식이 있어요', url: '/alerts' }]
   return all.length > 3 ? [{ body: `${all.at(-1)!.body} 외 ${all.length - 1}개`, url: '/alerts' }] : all

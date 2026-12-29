@@ -18,16 +18,17 @@ export function nextYearly(d: string, from: string): string {
   return at(y) >= from ? at(y) : at(y + 1)
 }
 
-export type Upcoming = { id?: string; course?: string; title: string; date: string; left: number }
+export type Upcoming = { id?: string; course?: string; bucket?: string; title: string; date: string; left: number }
 type Source = {
   since: string | null
   wed?: string | null
   people: { nickname: string; birthday: string | null }[]
   events: { id: string; title: string; on_date: string; yearly: boolean }[]
   courses?: { id: string; title: string; on_date: string }[]
+  goals?: { id: string; title: string; day: string; done: boolean }[]
 }
 
-export function upcoming({ since, wed, people, events, courses = [] }: Source, from: string): Upcoming[] {
+export function upcoming({ since, wed, people, events, courses = [], goals = [] }: Source, from: string): Upcoming[] {
   const out: Omit<Upcoming, 'left'>[] = []
   if (since && since <= from) {
     const n = Math.ceil(dayCount(since, from) / 100) * 100
@@ -44,6 +45,7 @@ export function upcoming({ since, wed, people, events, courses = [] }: Source, f
     if (date >= from) out.push({ id: e.id, title: e.title, date })
   }
   for (const c of courses) if (c.on_date >= from) out.push({ course: c.id, title: c.title, date: c.on_date })
+  for (const g of goals) if (!g.done && g.day >= from) out.push({ bucket: g.id, title: `버킷 '${g.title}'`, date: g.day })
   return out.map(e => ({ ...e, left: daysBetween(from, e.date) })).sort((a, b) => a.left - b.left)
 }
 

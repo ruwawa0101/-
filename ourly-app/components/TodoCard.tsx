@@ -1,19 +1,20 @@
 'use client'
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { todoFill, type Category, type Todo } from '@/lib/bucket'
+import { todoFill, type Category, type Goal, type Todo } from '@/lib/bucket'
 import type { Profile } from '@/lib/couple'
 import { korean } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import { createClient } from '@/lib/supabase/client'
 import type { Us } from './BucketCard'
+import { BucketMore } from './BucketMore'
 import { CategoryPick } from './CategoryPick'
 import { CharacterImage } from './CharacterImage'
 import { Heart } from './Heart'
 
-type Props = { todo: Todo; cats: Category[]; us: Us; today: string; onSaved: () => void; onGone: (text: string) => void }
+type Props = { goal?: Goal; todo: Todo; cats: Category[]; us: Us; today: string; onSaved: () => void; onGone: (text: string) => void }
 /** 장소가 없는 버킷 하나. 연결 중이면 둘 다 '했어요'를 눌러야 채워진다. */
-export function TodoCard({ todo: t, cats, us: { me, partner }, today, onSaved, onGone }: Props) {
+export function TodoCard({ goal, todo: t, cats, us: { me, partner }, today, onSaved, onGone }: Props) {
   const db = useMemo(() => createClient(), []), linked = !!partner, state = todoFill(t, linked), both = linked && !t.personal
   const [day, setDay] = useState<string | null>(null), [title, setTitle] = useState<string | null>(null), [asking, ask] = useState(false), [ok, setOk] = useState(''), [err, setErr] = useState(''), [busy, start] = useTransition()
   const run = (name: string, args: object, text: string) => start(async () => {
@@ -33,6 +34,7 @@ export function TodoCard({ todo: t, cats, us: { me, partner }, today, onSaved, o
       {ok && <p role="status"><b>{ok}</b></p>}{err && <p className="err" role="alert">{err}</p>}
       {state === 2 && <Link className="btn go" href={`/feed?new=1&todo=${t.id}`}>사진으로 남기기</Link>}
       <ul className="notes">{row(me, true, mine?.day)}{both && row(partner!, false, other?.day)}</ul>
+      <BucketMore item={t.id} goal={goal} done={state === 2} who={both && !other ? partner!.nickname : null} onSaved={onSaved} />
       <CategoryPick cats={cats} value={cats.filter(c => c.todos.includes(t.id)).map(c => c.id)} linked={linked} busy={busy} onPick={(id, n) => run('set_bucket_category', { category: id, todo: t.id }, id ? `'${n}'에 담았어요.` : '카테고리에서 뺐어요.')} />
       <p className="s">{both ? '우리 둘만' : '나만'} 볼 수 있어요.</p>
       {title !== null ? <form className="stack" onSubmit={e => { e.preventDefault(); run('save_todo', { title, todo: t.id }, '이름을 바꿨어요.') }}><label>이름<input value={title} maxLength={40} required onChange={e => setTitle(e.target.value)} /></label><div className="row"><button className="go" disabled={busy || !title.trim()}>저장</button><button type="button" onClick={() => setTitle(null)}>취소</button></div></form>

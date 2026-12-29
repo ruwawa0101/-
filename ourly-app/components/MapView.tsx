@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { deletePlace, publish, report, setKind as changeKind, setSaved, setVisit } from '@/app/map/actions'
 import type { State } from '@/app/actions'
 import { distance, meters } from '@/lib/course'
+import { PRICES, type Facts } from '@/lib/facts'
 import { homeOk } from '@/lib/home'
 import { errorText } from '@/lib/errors'
 import { here } from '@/lib/here'
@@ -12,6 +13,8 @@ import { loadNaver, watchDenied, NAVER_KEY, type Maps, type Marker, type NaverMa
 import { cluster, NO_FILTER, openLinks, sift, type Category, type Filter, type Place, type Stars } from '@/lib/place'
 import { createClient } from '@/lib/supabase/client'
 import { AddPlace } from './AddPlace'
+import { FactBox } from './FactBox'
+import { PlacePhotos } from './PlacePhotos'
 import { BucketCard, type Us } from './BucketCard'
 import { useKinds } from './Kinds'
 import { PostNotes } from './PostNotes'
@@ -38,7 +41,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   const [at, setAt] = useState<{ lat: number; lng: number } | null>(null) // 지도 가운데. 장소를 추가할 때 주소를 찾는 데 쓴다.
   const [spots, setSpots] = useState<Spot[]>([]), [addr, setAddr] = useState('') // 주소로 찾은 자리와, 지금 보고 있는 주소
   const [every, setEvery] = useState(false)
-  const [f, setF] = useState<Filter>(NO_FILTER), [opened, setOpened] = useState(false), [stars, setStars] = useState<Stars>({}), asked = useRef(new Set<string>())
+  const [f, setF] = useState<Filter>(NO_FILTER), [opened, setOpened] = useState(false), [stars, setStars] = useState<Stars>({}), [facts, setFacts] = useState<Record<string, Facts>>({}), asked = useRef(new Set<string>())
   const set = (x: Partial<Filter>) => setF(o => ({ ...o, ...x })), many = Object.keys(NO_FILTER).filter(k => f[k as keyof Filter] !== NO_FILTER[k as keyof Filter]).length
   const [busy, start] = useTransition()
 
@@ -77,14 +80,15 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   // 아래 '작성'에서 넘어오면 장소 추가를 연다. 주소를 되돌려 다시 눌러도 열리게 한다.
   useEffect(() => { if (addAt && ready === 'ok') { setAdding(true); setPick(null); setQ(''); router.replace('/map', { scroll: false }) } }, [addAt, ready, router])
 
-  // 보이는 곳의 별점은 한 번씩만 물어본다.
+  const loadFacts = useCallback((ids: string[]) => db.rpc('facts_of', { ids }).then(({ data }) => { if (data) setFacts(s => { const n = { ...s }; ids.forEach(id => delete n[id]); return { ...n, ...data as Record<string, Facts> } }) }), [db])
+  // 보이는 곳의 별점과 특징은 한 번씩만 물어본다.
   useEffect(() => {
-    const ids = [...shown, ...ours, ...found ?? []].filter(p => p.is_public && !asked.current.has(p.id)).map(p => p.id).slice(0, 1000)
+    const ids = [...shown, ...ours, ...found ?? []].filter(p => !asked.current.has(p.id)).map(p => p.id).slice(0, 1000)
     if (!ids.length) return
-    ids.forEach(id => asked.current.add(id))
+    ids.forEach(id => asked.current.add(id)); loadFacts(ids)
     db.rpc('place_stars', { ids }).then(({ data, error }) => { if (error) ids.forEach(id => asked.current.delete(id)); else setStars(s => ({ ...s, ...data as Stars })) })
-  }, [db, shown, ours, found])
-  const seen = useMemo(() => sift(shown, f, stars, f.km ? at : null, meters), [shown, f, stars, at])
+  }, [db, shown, ours, found, loadFacts])
+  const seen = useMemo(() => sift(shown, f, stars, f.km ? at : null, meters, facts), [shown, f, stars, at, facts])
 
   // 검색: 잠깐 멈췄을 때만 찾는다.
   useEffect(() => {
@@ -151,7 +155,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
     return data.ok ? { ok: '방문을 인증했어요! 이 동네 점령 점수에 들어갔어요.' } : { error: `장소에서 약 ${distance(data.meters)} 떨어져 있어요. 200m 안에서 다시 눌러주세요.` }
   }
 
-  const list = sift((found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind), f, stars, at, meters)
+  const list = sift((found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind), f, stars, at, meters, facts)
   const star = (p: Place) => stars[p.id] && <span className="star" aria-label={`별점 ${stars[p.id][0]}점, ${stars[p.id][1]}팀`}>★ {stars[p.id][0].toFixed(1)}</span>
   return (
     <>
@@ -163,7 +167,11 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
         <label>별점<select value={f.star} onChange={e => set({ star: +e.target.value as Filter['star'] })}><option value={0}>전체</option><option value={3}>3점 이상</option><option value={4}>4점 이상</option><option value={4.5}>4.5점 이상</option></select></label>
         <label>거리<select value={f.km} disabled={ready !== 'ok'} onChange={e => set({ km: +e.target.value as Filter['km'] })}><option value={0}>전체</option><option value={1}>1km 안</option><option value={3}>3km 안</option><option value={10}>10km 안</option></select></label>
         <label>순서<select value={f.sort} onChange={e => set({ sort: e.target.value as Filter['sort'] })}><option value="">기본</option><option value="near" disabled={ready !== 'ok'}>가까운 순</option><option value="star">별점 높은 순</option></select></label>
-        <p className="s" style={{ gridColumn: '1 / -1' }}>거리는 지도 가운데에서 재요. 별점은 공개 후기가 있는 곳에만 있어요.</p></section>}
+        <label>실내·야외<select value={f.room} onChange={e => set({ room: e.target.value as Filter['room'] })}><option value="">전체</option><option value="in">실내</option><option value="out">야외</option></select></label>
+        <label>가격 (2인)<select value={f.price} onChange={e => set({ price: +e.target.value })}><option value={0}>전체</option>{[1, 2, 3].map(n => <option key={n} value={n}>{PRICES[n]}</option>)}</select></label>
+        <label className="check"><input type="checkbox" checked={f.park} onChange={e => set({ park: e.target.checked })} />주차 돼요</label>
+        <label className="check"><input type="checkbox" checked={f.pet} onChange={e => set({ pet: e.target.checked })} />반려견 돼요</label>
+        <p className="s" style={{ gridColumn: '1 / -1' }}>거리는 지도 가운데에서 재요. 별점은 공개 후기가, 특징은 회원이 알려준 곳에만 있어요.</p></section>}
       <div className="map" hidden={!NAVER_KEY && !!found} style={found ? { position: 'absolute', visibility: 'hidden', width: box.current?.offsetWidth } : undefined}>
         <div className="c" ref={box} />
         {ready === 'ok' && <button type="button" className="loc" onClick={locate} aria-label="내 위치 보기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500" /></svg></button>}
@@ -176,7 +184,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
       {adding ? <AddPlace onMove={(lat, lng) => { const m = maps.current, v = map.current; if (m && v) { v.setCenter(new m.LatLng(lat, lng)); if (v.getZoom() < 18) v.setZoom(18); box.current?.scrollIntoView({ block: 'nearest' }) } }} at={at} center={() => { const v = map.current; return v && v.getZoom() >= 16 ? { lat: v.getCenter().lat(), lng: v.getCenter().lng() } : null }} onClose={() => setAdding(false)}
         onDone={async id => { setAdding(false); setSay({ ok: '우리 지도에 추가했어요.' }); await reload(); const { data } = await db.rpc('our_places'); setPick((data as Place[] | null)?.find(p => p.id === id) ?? null) }}
         onUse={id => act(() => setSaved(id, true).then(r => { if (!r.error) setAdding(false); return r }))} />
-        : pick && <><PlaceCard key={pick.id} place={pick} linked={linked} today={today} busy={busy} near={shown} act={act} checkIn={checkIn} close={() => setPick(null)} remove={() => start(async () => { const r = await deletePlace(pick.id); if (r.error) { setSay(r); return } setPick(null); setSay(r); await reload(); router.refresh() })} />
+        : pick && <><PlaceCard key={pick.id} facts={facts[pick.id]} reFacts={() => loadFacts([pick.id])} place={pick} linked={linked} today={today} busy={busy} near={shown} act={act} checkIn={checkIn} close={() => setPick(null)} remove={() => start(async () => { const r = await deletePlace(pick.id); if (r.error) { setSay(r); return } setPick(null); setSay(r); await reload(); router.refresh() })} />
           <BucketCard key={`b${pick.id}`} place={pick.id} us={us} today={today} onSaved={day => { setPick(p => p && { ...p, saved: true, visited_on: p.visited_on ?? (day || null) }); reload(); router.refresh() }} />
           <ReviewBox key={`r${pick.id}${pick.is_public}`} place={pick} rep={rep} linked={linked} today={today} onSaved={day => { setPick(p => p && { ...p, visited_on: p.visited_on ?? day }); reload(); router.refresh() }} /><PostNotes key={`p${pick.id}`} place={pick.id} title="피드에서 온 후기" /></>}
       {!adding && !pick && !found && addr && <><div className="row sp"><p><span className="s">찾은 주소</span><br /><b>{addr}</b></p><button type="button" onClick={() => setAddr('')}>닫기</button></div><PostNotes key={addr} q={addr} title="이 주소의 피드 후기" /></>}
@@ -194,8 +202,8 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   )
 }
 
-type CardProps = { place: Place; linked: boolean; today: string; busy: boolean; near: Place[]; act: (f: () => Promise<State>, change?: (p: Place) => Place) => void; checkIn: (p: Place) => Promise<State>; close: () => void; remove: () => void }
-function PlaceCard({ place: p, linked, today, busy, near, act, checkIn, close, remove }: CardProps) {
+type CardProps = { facts?: Facts; reFacts: () => void; place: Place; linked: boolean; today: string; busy: boolean; near: Place[]; act: (f: () => Promise<State>, change?: (p: Place) => Place) => void; checkIn: (p: Place) => Promise<State>; close: () => void; remove: () => void }
+function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, checkIn, close, remove }: CardProps) {
   const links = openLinks(p), [date, setDate] = useState(p.visited_on ?? today), [more, setMore] = useState(false), [same, setSame] = useState('')
   const { shown: kinds, of } = useKinds(), [canKind, setCanKind] = useState(false), [kinding, setKinding] = useState(false)
   useEffect(() => { createClient().rpc('can_set_kind', { place: p.id }).then(({ data }) => setCanKind(data === true)) }, [p.id])
@@ -207,6 +215,8 @@ function PlaceCard({ place: p, linked, today, busy, near, act, checkIn, close, r
       <div className="row sp" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><div><h2>{p.name}</h2><p className="s">{[of(p.category).label, p.address].filter(Boolean).join(' · ')}</p></div><button type="button" className="link" onClick={close}>닫기</button></div>
       {canKind && (kinding ? <div className="row" role="group" aria-label="종류 바꾸기">{kinds.map(k => <button key={k.key} type="button" aria-pressed={p.category === k.key} disabled={busy} onClick={() => { setKinding(false); if (k.key !== p.category) act(() => changeKind(p.id, k.key), x => ({ ...x, category: k.key })) }}>{k.label}</button>)}</div> : <button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setKinding(true)}>카테고리 바꾸기</button>)}
       <div className="row">{status(p) && <span className="tag">{status(p)}</span>}{p.ends_on && <span className="tag">{p.ends_on.replaceAll('-', '.')}까지</span>}</div>
+      <PlacePhotos place={p.id} name={p.name} />
+      <FactBox place={p.id} all={facts} onSaved={reFacts} />
       <div className="two"><a className="btn" href={links.naver} target="_blank" rel="noopener noreferrer">네이버 지도</a><a className="btn" href={links.kakao} target="_blank" rel="noopener noreferrer">카카오맵</a></div>
       <button type="button" className={p.saved ? '' : 'go'} disabled={busy} onClick={() => act(() => setSaved(p.id, !p.saved), x => ({ ...x, saved: !p.saved }))}>{p.saved ? '저장 취소' : '저장하기'}</button>
       <Link className="btn" href={`/courses?add=${p.id}`}>데이트 코스에 담기</Link>

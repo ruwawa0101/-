@@ -1,3 +1,4 @@
+import type { Facts } from './facts'
 /** 카테고리의 열쇠. 이름과 색은 lib/kinds에서 찾는다. */
 export type Category = string
 
@@ -49,11 +50,12 @@ export function cluster<T>(points: { x: number; y: number; item: T; alone?: bool
 }
 
 export type Stars = Record<string, [number, number]>
-export type Filter = { been: '' | 'yes' | 'no' | 'saved'; star: 0 | 3 | 4 | 4.5; km: 0 | 1 | 3 | 10; sort: '' | 'star' | 'near' }
-export const NO_FILTER: Filter = { been: '', star: 0, km: 0, sort: '' }
+export type Filter = { room: '' | 'in' | 'out'; price: number; park: boolean; pet: boolean; been: '' | 'yes' | 'no' | 'saved'; star: 0 | 3 | 4 | 4.5; km: 0 | 1 | 3 | 10; sort: '' | 'star' | 'near' }
+export const NO_FILTER: Filter = { room: '', price: 0, park: false, pet: false, been: '', star: 0, km: 0, sort: '' }
 /** 지도와 목록에서 골라보기. at은 지도 가운데, far는 두 자리 사이 거리(m). */
-export function sift(list: Place[], f: Filter, stars: Stars, at: { lat: number; lng: number } | null, far: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => number) {
-  const out = list.filter(p => (f.been === '' || (f.been === 'yes' ? !!p.visited_on : f.been === 'no' ? !p.visited_on : p.saved)) && (!f.star || (stars[p.id]?.[0] ?? 0) >= f.star) && (!f.km || !at || far(at, p) <= f.km * 1000))
+export function sift(list: Place[], f: Filter, stars: Stars, at: { lat: number; lng: number } | null, far: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => number, facts: Record<string, Facts> = {}) {
+  const fit = (x: Facts | undefined) => (!f.room || x?.room === f.room) && (!f.price || (!!x?.price && x.price <= f.price)) && (!f.park || !!x?.park) && (!f.pet || !!x?.pet)
+  const out = list.filter(p => fit(facts[p.id]) && (f.been === '' || (f.been === 'yes' ? !!p.visited_on : f.been === 'no' ? !p.visited_on : p.saved)) && (!f.star || (stars[p.id]?.[0] ?? 0) >= f.star) && (!f.km || !at || far(at, p) <= f.km * 1000))
   if (f.sort === 'star') return out.sort((a, b) => (stars[b.id]?.[0] ?? 0) - (stars[a.id]?.[0] ?? 0) || (stars[b.id]?.[1] ?? 0) - (stars[a.id]?.[1] ?? 0))
   return f.sort === 'near' && at ? out.sort((a, b) => far(at, a) - far(at, b)) : out
 }

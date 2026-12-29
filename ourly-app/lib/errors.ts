@@ -17,6 +17,7 @@ const TEXT: Record<string, string> = {
   too_young: '만 14세 이상만 가입할 수 있어요.', need_agree: '필수 약관에 동의해주세요.', need_location: '위치정보 이용에 동의해야 방문 인증을 할 수 있어요.',
   need_name: '우리 이름을 적어주세요.', bad_video: '유튜브 영상 링크를 확인해주세요.',
   ask_closed: '지금은 문의를 받지 않아요.', too_many_asks: '문의는 하루에 5번까지 보낼 수 있어요.', wait_reply: '답장을 받은 뒤에 더 보낼 수 있어요.', empty_reply: '답장을 적어주세요.',
+  goal_past: '오늘이나 앞으로의 날짜를 골라주세요.', nudge_done: '상대방이 벌써 채웠어요!', nudged: '오늘은 이미 콕 찔렀어요. 내일 다시 찌를 수 있어요.', nudge_limit: '콕 찌르기는 하루에 10번까지 할 수 있어요.',
   too_many_requests: '요청은 하루에 10번까지 할 수 있어요.', already_requested: '이미 요청한 장소예요. 답을 기다려주세요.', need_pin: '지도에서 핀을 맞춰주세요.',
   bad_kind: '고를 수 없는 종류예요. 다른 종류를 골라주세요.', need_end: '이 종류는 끝나는 날을 적어주세요.', kind_needs_end: '끝나는 날이 없는 장소라 기간이 있는 종류로 바꿀 수 없어요.', same_kind: '같은 이름의 카테고리가 있어요.', kind_limit: '카테고리는 20개까지 만들 수 있어요.', kind_used: '이 카테고리를 쓰는 장소가 있어서 지울 수 없어요. 대신 숨길 수 있어요.', last_kind: '고를 수 있는 카테고리가 하나는 있어야 해요.',
   empty_todo: '할 일을 적어주세요.', todo_limit: '할 일은 200개까지 담을 수 있어요.',

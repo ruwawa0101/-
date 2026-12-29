@@ -45,3 +45,9 @@ export const toItems = (rows: BucketRow[], todos: Todo[], cats: Category[], link
 /** 이름, 장소, 주소, 종류, 카테고리 이름, 후기에서 찾는다. 낱말을 여러 개 쓰면 모두 맞는 것만 고른다. */
 export const search = (items: Item[], q: string) => { const words = q.split(/\s+/).map(flat).filter(Boolean); return items.filter(i => words.every(w => i.text.includes(w))) }
 export const itemSum = (items: { state: Fill }[]) => ({ all: items.length, done: items.filter(i => i.state === 2).length, turn: items.filter(i => i.state === 3).length })
+/** 둘이 각각 몇 개 채웠는지. 나만 보는 할 일은 함께 채우는 것이 아니라서 뺀다. */
+export const eachSum = (items: Item[]) => { const l = items.filter(i => !i.todo?.personal); return { all: l.length, mine: l.filter(i => i.state === 1 || i.state === 2).length, other: l.filter(i => i.state === 2 || i.state === 3).length, solo: items.length - l.length } }
+
+export type Goal = { id: string; title: string; day: string; done: boolean }
+/** 목표 날짜까지 남은 날 */
+export const left = (g: Pick<Goal, 'day'>, today: string) => { const n = Math.round((Date.parse(g.day) - Date.parse(today)) / 86_400_000); return n > 0 ? `D-${n}` : n ? `${-n}일 지남` : '오늘' }

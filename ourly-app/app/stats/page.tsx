@@ -20,6 +20,7 @@ export default async function Stats() {
   return (
     <main>
       <Top title={`${on ? '우리' : '내'} 데이트 통계`} />
+      <Link className="btn go" href="/recap">이달의 {on ? '우리' : '나'} 카드 만들기</Link>
       {!s.days ? <section className="card"><p>다녀온 곳을 기록하면 통계가 채워져요.</p><Link className="btn go" href="/map">지도 보기</Link></section> : <>
         <div className="two">{[['데이트한 날', `${s.days}일`], ['활동한 곳', `${spots.data ?? s.been}곳`], ['이번 달', `${s.month}일`], [on ? '함께 짠 코스' : '내 코스', `${s.courses}개`]].map(([a, b]) => <div className="card" style={{ gap: 2 }} key={a}><span className="s">{a}</span><b className="big">{b}</b></div>)}</div>
         {s.kinds.length > 0 && <section className="card"><h2>어떤 데이트를 좋아할까?</h2><Bars unit="곳" max={s.kinds[0][1]} rows={s.kinds.map(([name, n]) => ({ name: findKind(kinds, name).label, n, color: findKind(kinds, name).color }))} /></section>}

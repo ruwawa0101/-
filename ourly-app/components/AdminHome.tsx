@@ -15,9 +15,18 @@ export function AdminHome() {
     <>
       <div className="two">{([['회원', s.members, `이번 주 +${s.new_members}`], ['연결한 우리', s.couples, `${s.members ? Math.round(s.couples * 200 / s.members) : 0}%가 연결`], ['피드 글', s.posts, `이번 주 +${s.new_posts} · 공개 ${s.open_posts}`], ['회원이 등록한 장소', s.places, `이번 주 +${s.new_places}`], ['공개 후기', s.reviews, `공개 코스 ${s.courses}개`], ['방문 인증', s.checkins, '최근 7일']] as const).map(([n, v, t]) => <div key={n} className="card" style={{ gap: 2 }}><span className="s">{n}</span><b className="big">{v.toLocaleString('ko')}</b><span className="s">{t}</span></div>)}</div>
       <section className="card"><h2>최근 7일</h2><ul className="list">{s.days.map(d => <li key={d.day}><span className="s" style={{ width: 88, flex: 'none' }}>{korean(d.day)}</span><span className="x wk"><span className="bar"><i style={{ width: `${d.members / top * 100}%` }} /></span><span className="bar"><i style={{ width: `${d.posts / top * 100}%`, background: '#8fb0f2' }} /></span></span><span className="s" style={{ flex: 'none', textAlign: 'right' }}>가입 {d.members}<br />글 {d.posts}</span></li>)}</ul></section>
+      <Space />
       <PushKeys />
     </>
   )
+}
+const LIMIT = { photos: 1024 ** 3, data: 500 * 1024 ** 2 }, size = (n: number) => n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)}GB` : `${Math.round(n / 1024 ** 2)}MB`
+/** 무료 요금제에서 얼마나 찼는지. 요금제를 올리면 LIMIT을 바꾼다. */
+function Space() {
+  const { data } = useAdmin<{ photos: number; files: number; data: number }>('admin_space')
+  if (!data) return null
+  const rows = [['사진', data.photos, LIMIT.photos], ['데이터', data.data, LIMIT.data]] as const, full = rows.some(([, n, max]) => n / max >= .8)
+  return <section className="card"><h2>저장 공간</h2>{full && <p className="note">곧 가득 차요. 가득 차면 새 글과 사진을 올리지 못해요. 이 화면을 Claude에게 보내주세요.</p>}<ul className="list">{rows.map(([name, n, max]) => <li key={name}><span className="x"><b>{name}</b> <span className="s">{size(n)} / {size(max)} · {Math.round(n / max * 100)}%</span><span className="bar" style={{ marginTop: 6 }}><i style={{ width: `${Math.min(100, n / max * 100)}%`, background: n / max >= .8 ? '#cf3d68' : undefined }} /></span></span></li>)}</ul><p className="s">사진 파일 {data.files.toLocaleString('ko')}개. 무료 요금제 기준이고, 80%가 차면 알림을 보내드려요.</p></section>
 }
 function PushKeys() {
   const { data, say, err, busy, run } = useAdmin<{ key: boolean; net: boolean; cron: boolean; people: number }>('push_ready')

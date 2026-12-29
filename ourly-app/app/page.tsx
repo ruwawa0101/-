@@ -9,7 +9,7 @@ import { InviteButton } from '@/components/InviteButton'
 import { Memory, type Past } from '@/components/Memory'
 import { MiniMap } from '@/components/MiniMap'
 import { Rejoin, type Again } from '@/components/Rejoin'
-import { itemSum, toItems, type BucketRow, type Todo } from '@/lib/bucket'
+import { eachSum, itemSum, toItems, type BucketRow, type Todo } from '@/lib/bucket'
 import { parseCharacter } from '@/lib/characters'
 import { loadUs } from '@/lib/couple'
 import { dayCount, daysBetween, korean, today, upcoming } from '@/lib/dates'
@@ -24,13 +24,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const q = await searchParams, { db, me, partner, couple, way } = await loadUs()
   const cats = await loadKinds(), now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
-  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past] = await Promise.all([
+  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past, goals] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [] },
     db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now),
     db.rpc('our_bucket'), db.rpc('our_places'),
     couple ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null },
     db.from('places').select(pick).eq('is_public', true).eq('status', 'open').gte('ends_on', now).order('ends_on').limit(4),
-    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory')])
+    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory'), db.rpc('our_goals')])
   const fresh = (news.data as { fresh: number } | null)?.fresh ?? 0
   const shots = (feed.data ?? []) as Post[], old = past.data as { kind: 'year' | 'day' | 'month'; n: number; day: string; posts: Post[] } | null
   const ours = (mine.data ?? []) as Place[], been = ours.filter(p => p.visited_on), seen = new Set(ours.map(p => p.id))
@@ -41,8 +41,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, withThumbs([...shots, ...(old?.posts ?? [])].flatMap(p => p.photos.slice(0, 1))), me.id)])
   const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
-  const sum = itemSum(toItems((bucket.data ?? []) as BucketRow[], (todos.data ?? []) as Todo[], [], !!on, now))
-  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never }, now)[0]
+  const items = toItems((bucket.data ?? []) as BucketRow[], (todos.data ?? []) as Todo[], [], !!on, now), sum = itemSum(items), each = eachSum(items)
+  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [] }, now)[0]
   const wed = on ? couple.wed : null, wedLine = wed ? wed > now ? `결혼식 D-${daysBetween(now, wed)}` : `결혼 ${dayCount(wed, now).toLocaleString('ko')}일째` : ''
   const memory: Past | null = old && { title: old.kind === 'year' ? `${old.n}년 전 오늘` : old.kind === 'day' ? '100일 전 오늘' : '한 달 전 오늘', day: old.day, more: [...new Set(old.posts.flatMap(p => p.place?.name ?? []))].join(', '), shots: old.posts.map(p => ({ id: p.id, url: p.photos.length ? small(urls, p.photos[0]) ?? '' : `https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg` })) }
   const kinds = on ? [me, partner].map(p => parseCharacter(p.character_key).kind) : [], together = kinds.includes('peach') && kinds.includes('butter')
@@ -63,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         {again.data?.state === 'got' && <Rejoin r={again.data as Again} />}
         {!on && (way === 'solo' && !couple ? <details className="card"><summary>연인이 있나요? 우리로 연결하기</summary><p className="s" style={{ margin: '8px 0' }}>초대 링크를 보내면 디데이, 사진, 버킷리스트를 둘이 함께 쓸 수 있어요.</p><InviteButton waiting={false} /></details> : <section className="card"><h2>{couple ? '상대방을 기다리고 있어요' : '둘이 함께 써요'}</h2><InviteButton waiting={!!couple} /></section>)}
         <Link className="strip" href="/bucket"><Heart state={sum.all && sum.done === sum.all ? 2 : sum.done ? 1 : 0} size={50} />
-          <span><span className="s">{on ? '우리' : '내'} 버킷리스트</span><b>{sum.all ? `${sum.all}개 중 ${sum.done}개 채웠어요` : '하고 싶은 것을 담아보세요'}</b>{sum.turn > 0 && <span className="s">내 차례 {sum.turn}개</span>}<span className="bar"><i style={{ width: `${sum.all ? sum.done / sum.all * 100 : 0}%` }} /></span></span><span aria-hidden="true">›</span></Link>
+          <span><span className="s">{on ? '우리' : '내'} 버킷리스트</span><b>{sum.all ? `${sum.all}개 중 ${sum.done}개 채웠어요` : '하고 싶은 것을 담아보세요'}</b>{on && each.all > 0 && <span className="s">나 {each.mine}개 · {partner.nickname} {each.other}개{each.all > each.mine && <> · <b className="lf">나는 {each.all - each.mine}개 남음</b></>}</span>}<span className="bar"><i style={{ width: `${sum.all ? sum.done / sum.all * 100 : 0}%` }} /></span></span><span aria-hidden="true">›</span></Link>
         <nav className="kinds" aria-label="장소 종류">{cats.filter(k => k.shown).map(k => <Link key={k.key} href={`/map?kind=${encodeURIComponent(k.key)}`} style={tone(k.color)}><CatIcon icon={k.icon} />{k.label}</Link>)}</nav>
         <section className="stack"><div className="row sp"><h2>데이트 지도</h2><Link className="more" href="/map">전체 보기 ›</Link></div>
           <Link className="mapcard" href="/map"><MiniMap places={ours} /><span>주변 데이트 장소 보기 ›</span></Link>
@@ -71,7 +71,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         <section className="stack"><div className="row sp"><h2>OUR FEED</h2><Link className="more" href="/feed">전체 보기 ›</Link></div>
           {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? small(urls, p.photos[0]) && <img src={small(urls, p.photos[0])} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
         {memory && <Memory m={memory} today={now} />}
-        <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
+        <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : next?.bucket ? `/bucket?id=${next.bucket}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
         <section className="stack"><div className="row sp"><h2>오늘 이런 데이트 어때요?</h2><Link className="more" href="/pick">랜덤 뽑기 ›</Link></div>
           {ideas.length ? <div className="ideas">{ideas.map(p => { const left = p.ends_on ? daysBetween(now, p.ends_on) : -1; const k = findKind(cats, p.category); return <Link key={p.id} href={`/map?id=${p.id}`}><span style={tone(k.color)}><CatIcon icon={k.icon} size={44} /><i>{p.ends_on ? left ? `${left}일 남음` : '오늘까지' : k.label}</i></span><b>{p.name}</b><span className="s">{area(p)}</span></Link> })}</div>
             : <p className="s">새로운 장소를 준비하고 있어요. 지도에서 직접 추가할 수도 있어요.</p>}</section>
