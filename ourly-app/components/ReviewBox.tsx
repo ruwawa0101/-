@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
-import { korean } from '@/lib/dates'
+import { homeOk } from '@/lib/home'
+import { korean, monthOf } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import { MAX_REVIEWS, type Review, type Reviews } from '@/lib/feed'
 import type { Place } from '@/lib/place'
@@ -26,7 +27,7 @@ export function ReviewBox({ place: p, rep, linked, today, onSaved }: { place: Pl
     <section className="card" aria-label="공개 후기">
       <div className="row sp"><h2>후기</h2><p>{data.average ? <><b className="gold">★ {data.average}</b> <span className="s">{data.teams}팀</span></> : <span className="s">아직 후기가 없어요</span>}</p></div>
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
-      {form ? <form onSubmit={e => { e.preventDefault(); if (!form.stars) { setErr('별점을 골라주세요.'); return } run(() => db.rpc('save_review', { place: p.id, stars: form.stars, body: form.body, day: form.day, review: form.id }), form.id ? '후기를 고쳤어요.' : '후기를 남겼어요.', form.day) }}>
+      {form ? <form onSubmit={e => { e.preventDefault(); if (!form.stars) { setErr('별점을 골라주세요.'); return } if (!homeOk([p])) return; run(() => db.rpc('save_review', { place: p.id, stars: form.stars, body: form.body, day: form.day, review: form.id }), form.id ? '후기를 고쳤어요.' : '후기를 남겼어요.', form.day) }}>
         <div role="group" aria-label="별점" className="rate">{[1, 2, 3, 4, 5].map(n => <button key={n} type="button" className={n <= form.stars ? 'on' : ''} aria-label={`${n}점`} aria-pressed={form.stars === n} onClick={() => setForm({ ...form, stars: n })}>★</button>)}</div>
         <label>다녀온 날<input type="date" required value={form.day} min={p.starts_on ?? '2000-01-01'} max={p.ends_on && p.ends_on < today ? p.ends_on : today} onChange={e => setForm({ ...form, day: e.target.value })} /></label>
         <label>후기 (선택)<textarea rows={3} maxLength={300} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} placeholder="다른 사람에게 도움이 될 이야기를 적어주세요." /></label>
@@ -36,7 +37,7 @@ export function ReviewBox({ place: p, rep, linked, today, onSaved }: { place: Pl
           : data.ours < MAX_REVIEWS ? <button type="button" onClick={() => open()}>{data.ours ? `재방문 후기 쓰기 · ${data.ours}/${MAX_REVIEWS}` : '후기 쓰기'}</button> : <p className="s">이 장소의 후기 {MAX_REVIEWS}번을 모두 썼어요.</p>}
       {!form && data.list.length > 0 && <ul className="revs">{data.list.map(r => <li key={r.id}><span className="ava"><CharacterImage value={r.character_key} /></span><div>
         <p><b>{r.nickname}</b> {r.nth > 1 && <span className="tag">{r.nth}번째 방문</span>} {r.ours && (r.hidden ? <span className="tag">신고로 가려짐</span> : r.waiting ? <span className="tag">승인 기다리는 중</span> : r.down && <span className="tag">내려간 후기</span>)}</p>
-        <p><Stars n={r.stars} /> <span className="s">{korean(r.visited_on)}</span></p>{r.body && <p className="body">{r.body}</p>}
+        <p><Stars n={r.stars} /> <span className="s">{r.ours ? korean(r.visited_on) : monthOf(r.visited_on)}</span></p>{r.body && <p className="body">{r.body}</p>}
         <div className="row">{r.mine ? <><button type="button" onClick={() => open(r)}>고치기</button><button type="button" onClick={() => ask(r.id)}>지우기</button></> : !r.ours && <Flag kind="review" item={r.id} onDone={t => { setSay(t); load() }} />}</div>
         {asking === r.id && <div className="row"><button type="button" className="go" disabled={busy} onClick={() => run(() => db.rpc('delete_review', { review: r.id }), '후기를 지웠어요.')}>정말 지우기</button><button type="button" onClick={() => ask('')}>취소</button></div>}
         {rep && r.waiting && !r.mine && <div className="row"><button type="button" className="go" disabled={busy} onClick={() => run(() => db.rpc('answer_public', { kind: 'review', item: r.id, agree: true }), '공개했어요.')}>공개 승인</button><button type="button" disabled={busy} onClick={() => run(() => db.rpc('answer_public', { kind: 'review', item: r.id, agree: false }), '공개하지 않기로 했어요.')}>거절</button></div>}</div></li>)}</ul>}

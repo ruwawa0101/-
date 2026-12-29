@@ -1,0 +1,45 @@
+'use client'
+import { useEffect, useMemo, useState, useTransition } from 'react'
+import { errorText } from '@/lib/errors'
+import { b64, bytes, current, turnOff } from '@/lib/push'
+import { createClient } from '@/lib/supabase/client'
+
+type Prefs = { us: boolean; social: boolean; days: boolean; news: boolean; quiet: boolean }
+const NAMES: [keyof Prefs, string, string][] = [['us', '상대방 소식', '새 사진, 버킷, 승인 요청'], ['social', '다른 회원 소식', '좋아요, 댓글, 팔로우, 문의, 점령'], ['days', '다가오는 날', '기념일, 생일, 코스, 팝업 마감. 아침 9시에 와요'], ['news', '공지와 등급', '공지, 요청 답변, 등급, 체험권'], ['quiet', '내용 숨기기', "잠금화면에 '새 소식이 있어요'라고만 보여요"]]
+/** 앱을 꺼도 오는 알림. 휴대폰마다 따로 켠다. */
+export function PushBox({ first, ready }: { first: Prefs; ready: string | null }) {
+  const db = useMemo(() => createClient(), []), [state, setState] = useState<'load' | 'off' | 'on' | 'denied' | 'ios' | 'none'>('load'), [prefs, setPrefs] = useState(first), [say, setSay] = useState(''), [err, setErr] = useState(''), [busy, start] = useTransition()
+  useEffect(() => {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) { setState(ios ? 'ios' : 'none'); return }
+    if (Notification.permission === 'denied') { setState('denied'); return }
+    current().then(s => setState(s && Notification.permission === 'granted' ? 'on' : 'off'), () => setState('off'))
+  }, [])
+  const on = () => start(async () => {
+    setErr(''); setSay('')
+    try {
+      if (await Notification.requestPermission() !== 'granted') { setState(Notification.permission === 'denied' ? 'denied' : 'off'); return }
+      await navigator.serviceWorker.register('/sw.js')
+      const reg = await navigator.serviceWorker.ready, key = bytes(ready!), old = await reg.pushManager.getSubscription()
+      if (old && b64(old.options.applicationServerKey) !== ready) await old.unsubscribe()
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }), { error } = await db.rpc('save_push', { endpoint: s.endpoint, p256dh: b64(s.getKey('p256dh')), auth: b64(s.getKey('auth')) })
+      if (error) { await s.unsubscribe(); setErr(errorText(error)); return }
+      setState('on'); setSay('알림을 켰어요. 아래에서 시험 알림을 받아보세요.')
+    } catch { setErr('알림을 켜지 못했어요. 인터넷 연결을 확인하고 다시 해주세요.') }
+  })
+  const off = () => start(async () => { setErr(''); try { await turnOff(db); setState('off'); setSay('이 휴대폰의 알림을 껐어요.') } catch { setErr('알림을 끄지 못했어요. 다시 해주세요.') } })
+  const test = () => start(async () => { const { data, error } = await db.rpc('try_push'); if (error) setErr(errorText(error)); else { setErr(''); setSay(data ? '보냈어요! 앱을 끄고 잠시 기다려보세요.' : '알림 서버가 아직 준비되지 않았어요. 운영자에게 알려주세요.') } })
+  const flip = (k: keyof Prefs) => { const v = !prefs[k]; setPrefs({ ...prefs, [k]: v }); start(async () => { const { error } = await db.rpc('set_push', { name: k, on_: v }); if (error) { setPrefs(p => ({ ...p, [k]: !v })); setErr(errorText(error)) } }) }
+  return (
+    <section className="card" id="push" style={{ scrollMarginTop: 16 }}><h2>휴대폰 알림</h2>
+      {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
+      {state === 'load' ? <p className="s">확인하는 중이에요…</p> : state === 'ios' ? <><p>아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림을 켤 수 있어요.</p><ol className="s"><li>사파리에서 아래 공유 버튼을 눌러요.</li><li>'홈 화면에 추가'를 눌러요.</li><li>홈 화면의 Ourly를 열고 여기로 다시 와서 켜요.</li></ol><p className="s">iOS 16.4 이상이어야 해요.</p></>
+        : state === 'none' ? <p className="s">이 브라우저는 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어주세요.</p>
+        : state === 'denied' ? <p>알림이 막혀 있어요. 휴대폰 설정의 앱 알림에서 Ourly(또는 브라우저) 알림을 허용한 뒤 다시 열어주세요.</p>
+        : !ready ? <p className="s">알림을 준비하고 있어요. 준비되면 여기에서 켤 수 있어요.</p>
+        : state === 'off' ? <><p className="s">켜두면 앱을 꺼도 새 소식이 와요. 휴대폰마다 한 번씩 켜주세요.</p><button type="button" className="go" disabled={busy} onClick={on}>{busy ? '잠시만요…' : '알림 켜기'}</button></>
+        : <><div className="row"><button type="button" disabled={busy} onClick={test}>시험 알림 받기</button><button type="button" disabled={busy} onClick={off}>이 휴대폰 알림 끄기</button></div>
+          <ul className="list">{NAMES.map(([k, n, d]) => <li key={k}><span className="x"><b>{n}</b><br /><span className="s">{d}</span></span><button type="button" className="onoff" role="switch" aria-checked={prefs[k]} aria-label={n} disabled={busy} onClick={() => flip(k)}><i /></button></li>)}</ul></>}
+    </section>
+  )
+}
