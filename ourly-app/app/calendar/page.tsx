@@ -14,12 +14,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     db.from('courses').select('id, title, on_date, done_on'), db.rpc('our_places')])
   if (events.error || courses.error || places.error) throw new Error('calendar')
   const visits = (places.data as Place[]).flatMap(p => p.visited_on ? [{ name: p.name, visited_on: p.visited_on }] : [])
-  const now = today(), people = on ? [me, partner] : [me], since = couple?.since ?? null
+  const now = today(), people = on ? [me, partner] : [me], since = couple?.since ?? null, wed = on ? couple.wed ?? null : null
   const plans = (courses.data ?? []).flatMap(c => c.on_date && !c.done_on ? [{ id: c.id, title: c.title, on_date: c.on_date }] : [])
   return (
     <main>
       <Top title={on ? '우리 캘린더' : '내 캘린더'} />
-      <Calendar today={now} adding={q.add === '1'} next={upcoming({ since, people, events: events.data ?? [], courses: plans }, now)} source={{ since, people, events: events.data ?? [], courses: courses.data ?? [], visits }} />
+      <Calendar today={now} adding={q.add === '1'} next={upcoming({ since, wed, people, events: events.data ?? [], courses: plans }, now)} linked={!!on} source={{ since, wed, people, events: events.data ?? [], courses: courses.data ?? [], visits }} />
     </main>
   )
 }

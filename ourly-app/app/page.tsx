@@ -6,6 +6,7 @@ import { loadKinds } from '@/lib/kinds-server'
 import { CharacterImage } from '@/components/CharacterImage'
 import { Heart } from '@/components/Heart'
 import { InviteButton } from '@/components/InviteButton'
+import { Memory, type Past } from '@/components/Memory'
 import { MiniMap } from '@/components/MiniMap'
 import { Rejoin, type Again } from '@/components/Rejoin'
 import { itemSum, toItems, type BucketRow, type Todo } from '@/lib/bucket'
@@ -23,25 +24,27 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const q = await searchParams, { db, me, partner, couple, way } = await loadUs()
   const cats = await loadKinds(), now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
-  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again] = await Promise.all([
+  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [] },
     db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now),
     db.rpc('our_bucket'), db.rpc('our_places'),
     couple ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null },
     db.from('places').select(pick).eq('is_public', true).eq('status', 'open').gte('ends_on', now).order('ends_on').limit(4),
-    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin')])
+    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory')])
   const fresh = (news.data as { fresh: number } | null)?.fresh ?? 0
-  const shots = (feed.data ?? []) as Post[]
+  const shots = (feed.data ?? []) as Post[], old = past.data as { kind: 'year' | 'day' | 'month'; n: number; day: string; posts: Post[] } | null
   const ours = (mine.data ?? []) as Place[], been = ours.filter(p => p.visited_on), seen = new Set(ours.map(p => p.id))
   // 하루 동안 같은 추천이 보이도록 날짜로 시작점을 정한다. 지역은 우리가 가장 많이 담은 곳.
   const towns = ours.map(p => sidoOf(p.address)).filter(Boolean), town = [...new Set(towns)].sort((a, b) => towns.filter(t => t === b).length - towns.filter(t => t === a).length)[0] ?? '서울'
   const h = createHash('md5').update(now + me.id).digest('hex'), start = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`
   const near = () => db.from('places').select(pick).eq('is_public', true).eq('status', 'open').is('ends_on', null).in('sido', sidoNames(town)).order('id').limit(12)
-  const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, withThumbs(shots.flatMap(p => p.photos.slice(0, 1))), me.id)])
+  const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, withThumbs([...shots, ...(old?.posts ?? [])].flatMap(p => p.photos.slice(0, 1))), me.id)])
   const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
   const sum = itemSum(toItems((bucket.data ?? []) as BucketRow[], (todos.data ?? []) as Todo[], [], !!on, now))
-  const next = upcoming({ since: couple?.since ?? null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never }, now)[0]
+  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never }, now)[0]
+  const wed = on ? couple.wed : null, wedLine = wed ? wed > now ? `결혼식 D-${daysBetween(now, wed)}` : `결혼 ${dayCount(wed, now).toLocaleString('ko')}일째` : ''
+  const memory: Past | null = old && { title: old.kind === 'year' ? `${old.n}년 전 오늘` : old.kind === 'day' ? '100일 전 오늘' : '한 달 전 오늘', day: old.day, more: [...new Set(old.posts.flatMap(p => p.place?.name ?? []))].join(', '), shots: old.posts.map(p => ({ id: p.id, url: p.photos.length ? small(urls, p.photos[0]) ?? '' : `https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg` })) }
   const kinds = on ? [me, partner].map(p => parseCharacter(p.character_key).kind) : [], together = kinds.includes('peach') && kinds.includes('butter')
   const other = partner?.character_key ?? (parseCharacter(me.character_key).kind === 'butter' ? 'peach' : 'butter')
   return (
@@ -52,7 +55,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 4H142C190 4 204 36 222 66L170 96H30A28 28 0 0 1 2 68V32A28 28 0 0 1 30 4Z" fill="light-dark(#fff0f4,#4d3841)" /><path d="M206 14c-6-3-9-6-8.500-10 .5-3 5-4.500 7-1 1-4 6-4 7-.5 1 4-1.500 8-5.500 11.500Z" fill="#f58bab" /></svg>
           <div className="duo2">{together ? <img src="/characters/couple.webp" alt="" width={944} height={463} /> : <><CharacterImage value={me.character_key} joy={!!on} /><span className={on ? '' : 'off'}><CharacterImage value={other} joy={!!on} /></span></>}</div>
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 96H128C172 93 200 84 240 80 284 76 326 80 358 86V92C330 95 300 96 260 96Z" fill="light-dark(#fee6ed,#4a363e)" /><path d="M134 95C172 93 200 84 240 80 284 76 326 80 358 86" fill="none" stroke="light-dark(#ee86a4,#c4687f)" strokeWidth="2.400" strokeLinecap="round" /></svg>
-          <Link href="/calendar">{couple?.since ? <><b>D+{dayCount(couple.since, now).toLocaleString('ko')}</b><span>{on ? couple.name || `${me.nickname} ♥ ${partner.nickname}` : '처음 만난 날부터'}</span></> : <><b className="sm">만난 날 등록하기 ›</b><span>디데이가 자동으로 채워져요</span></>}</Link>
+          <Link href="/calendar">{couple?.since ? <><b>D+{dayCount(couple.since, now).toLocaleString('ko')}</b><span>{on ? couple.name || `${me.nickname} ♥ ${partner.nickname}` : '처음 만난 날부터'}</span>{wedLine && <span className="wed">{wedLine}</span>}</> : <><b className="sm">만난 날 등록하기 ›</b><span>디데이가 자동으로 채워져요</span></>}</Link>
         </section>
         {q.welcome && on && <p className="note" role="status">{partner.nickname}님과 연결됐어요!</p>}
         {q.ended && !on && <p className="note" role="status">연결을 끊었어요. 함께 쓴 기록은 30일 뒤에 지워져요. 그 전에는 <Link href="/settings#link">마이</Link>에서 다시 연결할 수 있어요.</p>}
@@ -67,6 +70,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <p className="s">{ours.length ? `${on ? '우리' : '내'} 장소 ${ours.length}곳 중 ${been.length}곳에 다녀왔어요` : '가고 싶은 곳을 저장하면 여기에 모여요'}</p></section>
         <section className="stack"><div className="row sp"><h2>OUR FEED</h2><Link className="more" href="/feed">전체 보기 ›</Link></div>
           {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? small(urls, p.photos[0]) && <img src={small(urls, p.photos[0])} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
+        {memory && <Memory m={memory} today={now} />}
         <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
         <section className="stack"><div className="row sp"><h2>오늘 이런 데이트 어때요?</h2><Link className="more" href="/pick">랜덤 뽑기 ›</Link></div>
           {ideas.length ? <div className="ideas">{ideas.map(p => { const left = p.ends_on ? daysBetween(now, p.ends_on) : -1; const k = findKind(cats, p.category); return <Link key={p.id} href={`/map?id=${p.id}`}><span style={tone(k.color)}><CatIcon icon={k.icon} size={44} /><i>{p.ends_on ? left ? `${left}일 남음` : '오늘까지' : k.label}</i></span><b>{p.name}</b><span className="s">{area(p)}</span></Link> })}</div>

@@ -120,6 +120,7 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
   return (
     <>
       {tab !== 'member' && <div className="tabs" role="group" aria-label="피드">{([['us', linked ? '우리' : '나'], ['all', '모두'], ['follow', '팔로우'], ['saved', '저장']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}>{n}</button>)}</div>}
+      {(tab === 'all' || tab === 'follow') && !sel && <Link className="btn" href="/people">회원 찾기</Link>}
       {tab === 'all' && !sel && <TagBar tag={tag} onPick={setTag} />}
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
       {one ? <><button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setSel('')}>‹ 전체 보기</button>{card(one)}</> : tab === 'us' ? <>

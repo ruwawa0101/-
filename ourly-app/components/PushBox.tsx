@@ -4,8 +4,10 @@ import { errorText } from '@/lib/errors'
 import { b64, bytes, current, turnOff } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
 
-type Prefs = { us: boolean; social: boolean; days: boolean; news: boolean; quiet: boolean }
-const NAMES: [keyof Prefs, string, string][] = [['us', '상대방 소식', '새 사진, 버킷, 승인 요청'], ['social', '다른 회원 소식', '좋아요, 댓글, 팔로우, 문의, 점령'], ['days', '다가오는 날', '기념일, 생일, 코스, 팝업 마감. 아침 9시에 와요'], ['news', '공지와 등급', '공지, 요청 답변, 등급, 체험권'], ['quiet', '내용 숨기기', "잠금화면에 '새 소식이 있어요'라고만 보여요"]]
+type Prefs = { us: boolean; social: boolean; days: boolean; news: boolean; quiet: boolean; days_at?: number[] }
+type Key = 'us' | 'social' | 'days' | 'news' | 'quiet'
+const WHEN = [[7, '7일 전'], [3, '3일 전'], [1, '하루 전'], [0, '당일']] as const
+const NAMES: [Key, string, string][] = [['us', '상대방 소식', '새 사진, 버킷, 승인 요청'], ['social', '다른 회원 소식', '좋아요, 댓글, 팔로우, 문의, 점령'], ['days', '다가오는 날', '기념일, 생일, 코스, 팝업 마감. 아침 9시에 와요'], ['news', '공지와 등급', '공지, 요청 답변, 등급, 체험권'], ['quiet', '내용 숨기기', "잠금화면에 '새 소식이 있어요'라고만 보여요"]]
 /** 앱을 꺼도 오는 알림. 휴대폰마다 따로 켠다. */
 export function PushBox({ first, ready }: { first: Prefs; ready: string | null }) {
   const db = useMemo(() => createClient(), []), [state, setState] = useState<'load' | 'off' | 'on' | 'denied' | 'ios' | 'none'>('load'), [prefs, setPrefs] = useState(first), [say, setSay] = useState(''), [err, setErr] = useState(''), [busy, start] = useTransition()
@@ -29,7 +31,9 @@ export function PushBox({ first, ready }: { first: Prefs; ready: string | null }
   })
   const off = () => start(async () => { setErr(''); try { await turnOff(db); setState('off'); setSay('이 휴대폰의 알림을 껐어요.') } catch { setErr('알림을 끄지 못했어요. 다시 해주세요.') } })
   const test = () => start(async () => { const { data, error } = await db.rpc('try_push'); if (error) setErr(errorText(error)); else { setErr(''); setSay(data ? '보냈어요! 앱을 끄고 잠시 기다려보세요.' : '알림 서버가 아직 준비되지 않았어요. 운영자에게 알려주세요.') } })
-  const flip = (k: keyof Prefs) => { const v = !prefs[k]; setPrefs({ ...prefs, [k]: v }); start(async () => { const { error } = await db.rpc('set_push', { name: k, on_: v }); if (error) { setPrefs(p => ({ ...p, [k]: !v })); setErr(errorText(error)) } }) }
+  const flip = (k: Key) => { const v = !prefs[k]; setPrefs({ ...prefs, [k]: v }); start(async () => { const { error } = await db.rpc('set_push', { name: k, on_: v }); if (error) { setPrefs(p => ({ ...p, [k]: !v })); setErr(errorText(error)) } }) }
+  const at = prefs.days_at ?? [7, 1, 0]
+  const when = (n: number) => { const v = at.includes(n) ? at.filter(x => x !== n) : [...at, n]; if (!v.length) { setErr('하나는 골라주세요. 받지 않으려면 위의 스위치를 꺼주세요.'); return } setErr(''); setPrefs({ ...prefs, days_at: v }); start(async () => { const { error } = await db.rpc('set_days_at', { at: v }); if (error) { setPrefs(p => ({ ...p, days_at: at })); setErr(errorText(error)) } }) }
   return (
     <section className="card" id="push" style={{ scrollMarginTop: 16 }}><h2>휴대폰 알림</h2>
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
@@ -39,7 +43,7 @@ export function PushBox({ first, ready }: { first: Prefs; ready: string | null }
         : !ready ? <p className="s">알림을 준비하고 있어요. 준비되면 여기에서 켤 수 있어요.</p>
         : state === 'off' ? <><p className="s">켜두면 앱을 꺼도 새 소식이 와요. 휴대폰마다 한 번씩 켜주세요.</p><button type="button" className="go" disabled={busy} onClick={on}>{busy ? '잠시만요…' : '알림 켜기'}</button></>
         : <><div className="row"><button type="button" disabled={busy} onClick={test}>시험 알림 받기</button><button type="button" disabled={busy} onClick={off}>이 휴대폰 알림 끄기</button></div>
-          <ul className="list">{NAMES.map(([k, n, d]) => <li key={k}><span className="x"><b>{n}</b><br /><span className="s">{d}</span></span><button type="button" className="onoff" role="switch" aria-checked={prefs[k]} aria-label={n} disabled={busy} onClick={() => flip(k)}><i /></button></li>)}</ul></>}
+          <ul className="list">{NAMES.map(([k, n, d]) => <li key={k}><span className="x"><b>{n}</b><br /><span className="s">{d}</span></span><button type="button" className="onoff" role="switch" aria-checked={prefs[k]} aria-label={n} disabled={busy} onClick={() => flip(k)}><i /></button></li>)}</ul>{prefs.days && <div className="stack" style={{ gap: 8 }}><b>기념일은 언제 알려드릴까요?</b><div className="row" role="group" aria-label="기념일 알림 시점">{WHEN.map(([n, t]) => <button key={n} type="button" aria-pressed={at.includes(n)} disabled={busy} onClick={() => when(n)}>{t}</button>)}</div></div>}</>}
     </section>
   )
 }

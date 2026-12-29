@@ -16,14 +16,15 @@ export const line = (a: Alert): [string, string] => ({
   bucket: [`${a.who}님이 '${a.title}' 버킷 후기를 남겼어요`, `/map?id=${a.ref}`], rep: [`${a.who}님이 대표자를 바꾸자고 했어요`, '/settings#link'], won: [`${a.title} 점령에 성공했어요!`, '/territory'], lost: [`다른 회원이 ${a.title}의 새 주인이 됐어요`, '/territory'],
 } as Record<string, [string, string]>)[a.kind] ?? ['새 소식이 있어요', '/']
 
-export type Days = { since: string | null; people: { nickname: string; birthday: string | null }[]; events: { id: string; title: string; on_date: string; yearly: boolean }[]; courses: { id: string; title: string; on_date: string }[]; popups: { id: string; name: string; left: number }[] }
+export type Days = { at?: number[]; since: string | null; wed?: string | null; people: { nickname: string; birthday: string | null }[]; events: { id: string; title: string; on_date: string; yearly: boolean }[]; courses: { id: string; title: string; on_date: string }[]; popups: { id: string; name: string; left: number }[] }
 export type Load = { subs: { id: string; endpoint: string; p256dh: string; auth: string }[]; quiet: boolean; list?: Alert[]; days?: Days }
 export type Note = { body: string; url: string }
 export const popupLine = (p: { name: string; left: number }) => p.left ? `저장한 팝업 '${p.name}'이(가) ${p.left}일 뒤에 끝나요` : `저장한 팝업 '${p.name}'이(가) 오늘 끝나요`
+const WHEN: Record<number, string> = { 7: '일주일 뒤', 3: '3일 뒤', 1: '내일', 0: '오늘' }
 /** 휴대폰에 보낼 알림. 한꺼번에 많으면 하나로 묶고, 내용 숨기기를 켰으면 무슨 일인지 적지 않는다. */
 export function notes(l: Load, today: string): Note[] {
   const all: Note[] = [...(l.list ?? []).map(a => { const [body, url] = line(a); return { body, url } }),
-    ...(l.days ? [...upcoming(l.days, today).filter(e => [7, 1, 0].includes(e.left)).map(e => ({ body: `${e.left === 7 ? '일주일 뒤' : e.left ? '내일' : '오늘'}: ${e.title}`, url: e.course ? `/courses?id=${e.course}` : '/calendar' })), ...l.days.popups.filter(p => [3, 0].includes(p.left)).map(p => ({ body: popupLine(p), url: `/map?id=${p.id}` }))] : [])]
+    ...(l.days ? [...upcoming(l.days, today).filter(e => (l.days!.at ?? [7, 1, 0]).includes(e.left)).map(e => ({ body: `${WHEN[e.left] ?? `${e.left}일 뒤`}: ${e.title}`, url: e.course ? `/courses?id=${e.course}` : '/calendar' })), ...l.days.popups.filter(p => [3, 0].includes(p.left)).map(p => ({ body: popupLine(p), url: `/map?id=${p.id}` }))] : [])]
   if (!all.length) return []
   if (l.quiet) return [{ body: '새 소식이 있어요', url: '/alerts' }]
   return all.length > 3 ? [{ body: `${all.at(-1)!.body} 외 ${all.length - 1}개`, url: '/alerts' }] : all

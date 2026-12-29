@@ -5,6 +5,7 @@ import { DragScroll } from '@/components/DragScroll'
 import { Kinds } from '@/components/Kinds'
 import { loadKinds } from '@/lib/kinds-server'
 import { TabBar } from '@/components/TabBar'
+import { Tone } from '@/components/ToneBox'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -16,12 +17,14 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const kinds = await loadKinds()
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
       <head>
+        {/* 화면이 그려지기 전에 고른 밝기를 칠해 번쩍이지 않게 한다. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('ourly-tone');if(t==='light'||t==='dark')document.documentElement.dataset.tone=t}catch(e){}" }} />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" />
       </head>
-      <body><Kinds list={kinds}>{children}<TabBar /></Kinds><DragScroll /></body>
+      <body><Kinds list={kinds}>{children}<TabBar /></Kinds><DragScroll /><Tone /></body>
     </html>
   )
 }

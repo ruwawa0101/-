@@ -12,7 +12,7 @@ export default async function Alerts() {
   const { db, me, partner, couple } = await loadUs('/alerts'), on = couple?.status === 'active' && partner, now = today()
   const [{ data, error }, events, plans, pops] = await Promise.all([db.rpc('alerts'), couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id) : { data: [] }, db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now), db.rpc('ending_soon')])
   if (error) throw new Error('alerts')
-  const soon = upcoming({ since: couple?.since ?? null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never }, now).filter(e => e.left <= 7), popups = (pops.data ?? []) as { id: string; name: string; left: number }[], list = (data as { list: Alert[] }).list
+  const soon = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never }, now).filter(e => e.left <= 7), popups = (pops.data ?? []) as { id: string; name: string; left: number }[], list = (data as { list: Alert[] }).list
   return (
     <main>
       <Top title="알림" /><SeeAlerts />

@@ -4,12 +4,12 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { deletePlace, publish, report, setKind as changeKind, setSaved, setVisit } from '@/app/map/actions'
 import type { State } from '@/app/actions'
-import { distance } from '@/lib/course'
+import { distance, meters } from '@/lib/course'
 import { homeOk } from '@/lib/home'
 import { errorText } from '@/lib/errors'
 import { here } from '@/lib/here'
 import { loadNaver, watchDenied, NAVER_KEY, type Maps, type Marker, type NaverMap } from '@/lib/naver'
-import { cluster, openLinks, type Category, type Place } from '@/lib/place'
+import { cluster, NO_FILTER, openLinks, sift, type Category, type Filter, type Place, type Stars } from '@/lib/place'
 import { createClient } from '@/lib/supabase/client'
 import { AddPlace } from './AddPlace'
 import { BucketCard, type Us } from './BucketCard'
@@ -38,6 +38,8 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   const [at, setAt] = useState<{ lat: number; lng: number } | null>(null) // 지도 가운데. 장소를 추가할 때 주소를 찾는 데 쓴다.
   const [spots, setSpots] = useState<Spot[]>([]), [addr, setAddr] = useState('') // 주소로 찾은 자리와, 지금 보고 있는 주소
   const [every, setEvery] = useState(false)
+  const [f, setF] = useState<Filter>(NO_FILTER), [opened, setOpened] = useState(false), [stars, setStars] = useState<Stars>({}), asked = useRef(new Set<string>())
+  const set = (x: Partial<Filter>) => setF(o => ({ ...o, ...x })), many = Object.keys(NO_FILTER).filter(k => f[k as keyof Filter] !== NO_FILTER[k as keyof Filter]).length
   const [busy, start] = useTransition()
 
   const loadShown = useCallback(async () => {
@@ -75,6 +77,15 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   // 아래 '작성'에서 넘어오면 장소 추가를 연다. 주소를 되돌려 다시 눌러도 열리게 한다.
   useEffect(() => { if (addAt && ready === 'ok') { setAdding(true); setPick(null); setQ(''); router.replace('/map', { scroll: false }) } }, [addAt, ready, router])
 
+  // 보이는 곳의 별점은 한 번씩만 물어본다.
+  useEffect(() => {
+    const ids = [...shown, ...ours, ...found ?? []].filter(p => p.is_public && !asked.current.has(p.id)).map(p => p.id).slice(0, 1000)
+    if (!ids.length) return
+    ids.forEach(id => asked.current.add(id))
+    db.rpc('place_stars', { ids }).then(({ data, error }) => { if (error) ids.forEach(id => asked.current.delete(id)); else setStars(s => ({ ...s, ...data as Stars })) })
+  }, [db, shown, ours, found])
+  const seen = useMemo(() => sift(shown, f, stars, f.km ? at : null, meters), [shown, f, stars, at])
+
   // 검색: 잠깐 멈췄을 때만 찾는다.
   useEffect(() => {
     const word = q.trim()
@@ -97,7 +108,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
     if (ready !== 'ok' || !m || !v) return
     marks.current.forEach(x => x.setMap(null)); marks.current = []
     if (adding) return
-    const all = pick && !shown.some(p => p.id === pick.id) ? [...shown, pick] : shown, proj = v.getProjection()
+    const all = pick && !seen.some(p => p.id === pick.id) ? [...seen, pick] : seen, proj = v.getProjection()
     const dots = all.map(p => ({ ...proj.fromCoordToOffset(new m.LatLng(p.lat, p.lng)), item: p, alone: p.id === pick?.id || v.getZoom() >= 18 }))
     marks.current = cluster(dots).map(g => {
       const one = g.items.length === 1 ? g.items[0] : null, pos = one ? new m.LatLng(one.lat, one.lng) : proj.fromOffsetToCoord(new m.Point(g.x, g.y))
@@ -106,7 +117,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
       m.Event.addListener(mark, 'click', () => { if (one) { setPick(one); setSay({}); setAddr('') } else v.morph(pos, v.getZoom() + 2) })
       return mark
     })
-  }, [shown, pick, ready, adding, of])
+  }, [seen, pick, ready, adding, of])
 
   const move = (s: Spot) => { setPick(null); setSay({}); setQ(''); setAddr(s.address); if (map.current && maps.current) { map.current.morph(new maps.current.LatLng(s.lat, s.lng), 18); box.current?.scrollIntoView({ block: 'nearest' }) } }
   const go = (p: Place) => {
@@ -140,11 +151,19 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
     return data.ok ? { ok: '방문을 인증했어요! 이 동네 점령 점수에 들어갔어요.' } : { error: `장소에서 약 ${distance(data.meters)} 떨어져 있어요. 200m 안에서 다시 눌러주세요.` }
   }
 
-  const list = (found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind)
+  const list = sift((found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind), f, stars, at, meters)
+  const star = (p: Place) => stars[p.id] && <span className="star" aria-label={`별점 ${stars[p.id][0]}점, ${stars[p.id][1]}팀`}>★ {stars[p.id][0].toFixed(1)}</span>
   return (
     <>
       <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름이나 주소로 찾기" aria-label="장소와 주소 검색" maxLength={60} autoFocus={findAt} />
       <div className="chips" role="group" aria-label="종류">{['', ...kinds.map(k => k.key)].map(c => <button key={c} type="button" aria-pressed={kind === c} onClick={() => setKind(c)}>{c ? of(c).label : '전체'}</button>)}</div>
+      {!adding && <div className="row"><button type="button" aria-expanded={opened} onClick={() => setOpened(!opened)}>골라보기{many > 0 && ` ${many}`} {opened ? '▲' : '▼'}</button>{many > 0 && <button type="button" className="link" onClick={() => setF(NO_FILTER)}>모두 지우기</button>}</div>}
+      {!adding && opened && <section className="card fil" aria-label="골라보기">
+        <label>방문<select value={f.been} onChange={e => set({ been: e.target.value as Filter['been'] })}><option value="">전체</option><option value="no">안 가본 곳</option><option value="yes">가본 곳</option><option value="saved">저장한 곳</option></select></label>
+        <label>별점<select value={f.star} onChange={e => set({ star: +e.target.value as Filter['star'] })}><option value={0}>전체</option><option value={3}>3점 이상</option><option value={4}>4점 이상</option><option value={4.5}>4.5점 이상</option></select></label>
+        <label>거리<select value={f.km} disabled={ready !== 'ok'} onChange={e => set({ km: +e.target.value as Filter['km'] })}><option value={0}>전체</option><option value={1}>1km 안</option><option value={3}>3km 안</option><option value={10}>10km 안</option></select></label>
+        <label>순서<select value={f.sort} onChange={e => set({ sort: e.target.value as Filter['sort'] })}><option value="">기본</option><option value="near" disabled={ready !== 'ok'}>가까운 순</option><option value="star">별점 높은 순</option></select></label>
+        <p className="s" style={{ gridColumn: '1 / -1' }}>거리는 지도 가운데에서 재요. 별점은 공개 후기가 있는 곳에만 있어요.</p></section>}
       <div className="map" hidden={!NAVER_KEY && !!found} style={found ? { position: 'absolute', visibility: 'hidden', width: box.current?.offsetWidth } : undefined}>
         <div className="c" ref={box} />
         {ready === 'ok' && <button type="button" className="loc" onClick={locate} aria-label="내 위치 보기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500" /></svg></button>}
@@ -166,8 +185,8 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
           <button type="button" className="go" disabled={ready !== 'ok'} onClick={() => { setAdding(true); setPick(null); setSay({}); setQ('') }}>장소 추가</button></div>
         {!found && view === 'map' && <label className="check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />주변 가게도 보기</label>}
         {found && spots.length > 0 && <div className="stack note" style={{ gap: 8 }}><b>{spots[0].exact ? '이 주소로 볼까요?' : '비슷한 주소예요'}</b>{spots.map(s => <button key={s.address} type="button" onClick={() => move(s)}>{s.address}</button>)}</div>}
-        {list.length ? <ul className="places">{list.slice(0, 60).map(p => <li key={p.id}><button type="button" onClick={() => go(p)}><span className="dot" style={{ background: of(p.category).color }} /><span><b>{p.name}</b><br /><span className="s">{[of(p.category).label, p.address, status(p)].filter(Boolean).join(' · ')}</span></span></button></li>)}</ul>
-          : <p className="s">{found ? '찾는 장소가 없어요. 지도에서 직접 추가할 수 있어요.' : view === 'ours' ? '아직 저장한 장소가 없어요.' : every ? '이 주변에는 아직 장소가 없어요.' : '이 주변에는 아직 등록된 곳이 없어요. 가고 싶은 곳을 검색해 저장하거나 직접 추가해보세요.'}</p>}
+        {list.length ? <ul className="places">{list.slice(0, 60).map(p => <li key={p.id}><button type="button" onClick={() => go(p)}><span className="dot" style={{ background: of(p.category).color }} /><span><b>{p.name}</b> {star(p)}<br /><span className="s">{[f.sort === 'near' && at && distance(meters(at, p)), of(p.category).label, p.address, status(p)].filter(Boolean).join(' · ')}</span></span></button></li>)}</ul>
+          : <p className="s">{many ? '고른 조건에 맞는 곳이 없어요. 조건을 줄이거나 지도를 옮겨보세요.' : found ? '찾는 장소가 없어요. 지도에서 직접 추가할 수 있어요.' : view === 'ours' ? '아직 저장한 장소가 없어요.' : every ? '이 주변에는 아직 장소가 없어요.' : '이 주변에는 아직 등록된 곳이 없어요. 가고 싶은 곳을 검색해 저장하거나 직접 추가해보세요.'}</p>}
         {!found && view === 'map' && every && list.length >= 200 && <p className="s">장소가 많아서 일부만 보여요. 지도를 확대해주세요.</p>}
       </section>}
       {!adding && found && q.trim().length > 1 && <PostNotes q={q.trim()} title="피드에서 온 후기" />}

@@ -53,11 +53,11 @@ export function stats(places: Place[], courses: { done_on: string | null }[], to
 
 export type Mark = { title: string; kind: 'day' | 'course' | 'visit'; id?: string }
 type Source = {
-  since: string | null; people: { nickname: string; birthday: string | null }[]; events: { id: string; title: string; on_date: string; yearly: boolean }[]
+  since: string | null; wed?: string | null; people: { nickname: string; birthday: string | null }[]; events: { id: string; title: string; on_date: string; yearly: boolean }[]
   courses: { title: string; on_date: string | null; done_on: string | null }[]; visits: { name: string; visited_on: string }[]
 }
 /** 한 달 달력에 표시할 일. ym은 'YYYY-MM' */
-export function monthMarks({ since, people, events, courses, visits }: Source, ym: string) {
+export function monthMarks({ since, wed, people, events, courses, visits }: Source, ym: string) {
   const out: Record<string, Mark[]> = {}, first = `${ym}-01`
   const put = (d: string, m: Mark) => { if (d.startsWith(ym)) (out[d] ??= []).push(m) }
   if (since) {
@@ -66,6 +66,7 @@ export function monthMarks({ since, people, events, courses, visits }: Source, y
     put(since, { title: '처음 만난 날', kind: 'day' })
     for (let i = 0; i < 31; i++) { const d = addDays(first, i), n = daysBetween(since, d) + 1; if (n > 0 && n % 100 === 0) put(d, { title: `만난 지 ${n}일`, kind: 'day' }) }
   }
+  if (wed) { put(wed, { title: '결혼한 날', kind: 'day' }); const y = nextYearly(wed, first); if (y > wed) put(y, { title: `결혼 ${+y.slice(0, 4) - +wed.slice(0, 4)}주년`, kind: 'day' }) }
   for (const p of people) if (p.birthday) put(nextYearly(p.birthday, first), { title: `${p.nickname}의 생일`, kind: 'day' })
   for (const e of events) put(e.yearly ? nextYearly(e.on_date, first) : e.on_date, { title: e.title, kind: 'day', id: e.id })
   for (const c of courses) { const d = c.done_on ?? c.on_date; if (d) put(d, { title: c.title, kind: 'course' }) }

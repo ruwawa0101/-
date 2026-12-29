@@ -21,12 +21,13 @@ export function nextYearly(d: string, from: string): string {
 export type Upcoming = { id?: string; course?: string; title: string; date: string; left: number }
 type Source = {
   since: string | null
+  wed?: string | null
   people: { nickname: string; birthday: string | null }[]
   events: { id: string; title: string; on_date: string; yearly: boolean }[]
   courses?: { id: string; title: string; on_date: string }[]
 }
 
-export function upcoming({ since, people, events, courses = [] }: Source, from: string): Upcoming[] {
+export function upcoming({ since, wed, people, events, courses = [] }: Source, from: string): Upcoming[] {
   const out: Omit<Upcoming, 'left'>[] = []
   if (since && since <= from) {
     const n = Math.ceil(dayCount(since, from) / 100) * 100
@@ -35,6 +36,8 @@ export function upcoming({ since, people, events, courses = [] }: Source, from: 
     if (y === since) y = nextYearly(since, addDays(since, 1))
     out.push({ title: `${+y.slice(0, 4) - +since.slice(0, 4)}주년`, date: y })
   }
+  // 결혼한 날. 아직 오지 않았으면 결혼식까지 남은 날을 센다.
+  if (wed) out.push(wed >= from ? { title: '결혼식', date: wed } : { title: `결혼 ${+nextYearly(wed, from).slice(0, 4) - +wed.slice(0, 4)}주년`, date: nextYearly(wed, from) })
   for (const p of people) if (p.birthday) out.push({ title: `${p.nickname}의 생일`, date: nextYearly(p.birthday, from) })
   for (const e of events) {
     const date = e.yearly ? nextYearly(e.on_date, from) : e.on_date
