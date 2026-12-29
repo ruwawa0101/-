@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
+import { VIBES, won } from '@/lib/about'
 import { distance, length, meters, type PublicCourse } from '@/lib/course'
 import { ago } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
@@ -18,14 +19,14 @@ type Review = { id: string; author: string; mine: boolean; ours: boolean; nickna
 const HEART = 'M12 20.500C5.500 15.500 3 12.300 3 8.700 3 6 5 4 7.500 4 9.400 4 11 5 12 6.800 13 5 14.600 4 16.500 4 19 4 21 6 21 8.700c0 3.600-2.500 6.800-9 11.800Z'
 /** 모두가 보는 코스: 인기 순위, 자세히 보기, 후기. */
 export function PublicCourses({ open, onCopied }: { open: string; onCopied: (id: string) => void }) {
-  const db = useMemo(() => createClient(), []), { of } = useKinds(), [sort, setSort] = useState<'hot' | 'new'>('hot'), [region, setRegion] = useState(''), [list, setList] = useState<PublicCourse[] | null>(null), [sel, setSel] = useState<PublicCourse | null>(null), [urls, setUrls] = useState<Record<string, string>>({})
+  const db = useMemo(() => createClient(), []), { of } = useKinds(), [sort, setSort] = useState<'hot' | 'new' | 'cheap'>('hot'), [region, setRegion] = useState(''), [vibe, setVibe] = useState(''), [list, setList] = useState<PublicCourse[] | null>(null), [sel, setSel] = useState<PublicCourse | null>(null), [urls, setUrls] = useState<Record<string, string>>({})
   const [say, setSay] = useState(''), [err, setErr] = useState(''), [busy, start] = useTransition()
   const load = useCallback(async (args: object) => {
     const { data, error } = await db.rpc('public_courses', args)
     if (error) { setErr(errorText(error)); return [] }
     const l = data as PublicCourse[], got = await signPhotos(db, l.flatMap(c => (c.team ?? c.face).avatar ?? [])); setUrls(u => ({ ...u, ...got })); setErr(''); return l
   }, [db])
-  useEffect(() => { let gone = false; setList(null); load({ sort, region }).then(l => { if (!gone) setList(l) }); return () => { gone = true } }, [load, sort, region])
+  useEffect(() => { let gone = false; setList(null); load({ sort, region, vibe }).then(l => { if (!gone) setList(l) }); return () => { gone = true } }, [load, sort, region, vibe])
   useEffect(() => { if (open) load({ course: open }).then(l => l[0] ? setSel(l[0]) : setSay('지금은 볼 수 없는 코스예요.')) }, [load, open])
   const change = (c: PublicCourse) => { setSel(s => s?.id === c.id ? c : s); setList(l => l?.map(x => x.id === c.id ? c : x) ?? null) }
   const like = async (c: PublicCourse) => { const { data, error } = await db.rpc('like_course', { course: c.id, on_: !c.liked }); if (error) setErr(errorText(error)); else change({ ...c, liked: !c.liked, likes: data as number }) }
@@ -37,6 +38,7 @@ export function PublicCourses({ open, onCopied }: { open: string; onCopied: (id:
       <button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => { setSel(null); setSay('') }}>‹ 목록으로</button>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row" style={{ flexWrap: 'nowrap' }}><Link href={`/member?id=${sel.who}`} aria-label={`${name(sel)} 프로필`}><Avatar value={sel.character_key} face={{ url: urls[(sel.team ?? sel.face).avatar ?? ''] ?? '', frame: (sel.team ?? sel.face).frame }} /></Link><div><h2>{sel.title}</h2><p className="s">{name(sel)} <Badge n={sel.tier} size={16} /> · {sel.stops.length}곳{sel.stops.length > 1 && ` · 직선거리 ${distance(length(sel.stops))}`}</p></div></div>
+      {(sel.cost !== null || sel.vibes.length > 0) && <p className="row">{[won(sel.cost), ...sel.vibes].filter(Boolean).map(t => <span key={t} className="tag">{t}</span>)}</p>}
       {sel.memo && <p style={{ whiteSpace: 'pre-wrap' }}>{sel.memo}</p>}
       {sel.stops.length > 0 && <CourseMap stops={sel.stops} />}
       <section className="card"><h2>방문 순서</h2><ol className="stops">{sel.stops.map((s, i) => <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${distance(meters(sel.stops[i - 1], s))}`].filter(Boolean).join(' · ')}</span><span className="row"><Link className="btn" href={`/map?id=${s.id}`}>장소 보기</Link></span></span></li>)}</ol>
@@ -49,12 +51,13 @@ export function PublicCourses({ open, onCopied }: { open: string; onCopied: (id:
   return (
     <>
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
-      <div className="row sp"><span className="row">{([['hot', '인기순'], ['new', '최신순']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{n}</button>)}</span><select aria-label="지역" style={{ width: 'auto' }} value={region} onChange={e => setRegion(e.target.value)}><option value="">전국</option>{SIDO.map(s => <option key={s}>{s}</option>)}</select></div>
+      <div className="row sp"><span className="row">{([['hot', '인기순'], ['new', '최신순'], ['cheap', '예산 낮은 순']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{n}</button>)}</span><select aria-label="지역" style={{ width: 'auto' }} value={region} onChange={e => setRegion(e.target.value)}><option value="">전국</option>{SIDO.map(s => <option key={s}>{s}</option>)}</select></div>
+      <div className="chips" role="group" aria-label="분위기">{VIBES.map(v => <button key={v} type="button" aria-pressed={vibe === v} onClick={() => setVibe(vibe === v ? '' : v)}>{v}</button>)}</div>
       {!list ? <p className="s">불러오는 중이에요…</p> : list.length ? <ol className="crank">{list.map((c, i) => <li key={c.id} className="card">
-        <button type="button" className="nm" onClick={() => { setSel(c); setSay(''); scrollTo(0, 0) }}>{sort === 'hot' && <span className="n">{i + 1}</span>}<span><b>{c.title}{c.picked && <> <span className="tag">추천</span></>}</b><span className="s">{name(c)} <Badge n={c.tier} size={16} /> · {[ [...new Set(c.stops.map(s => sidoOf(s.address)).filter(Boolean))].join('·'), `${c.stops.length}곳`].filter(Boolean).join(' · ')}</span><span className="s">{c.stops.map(s => s.name).join(' → ')}</span></span></button>
-        <div className="row">{heart(c)}<span className="s">{[c.average && `★ ${c.average} (${c.reviews})`, c.copies > 0 && `담아 간 회원 ${c.copies}명`].filter(Boolean).join(' · ')}</span></div></li>)}</ol>
-        : <p className="s" style={{ textAlign: 'center' }}>{region ? `${region}에는 아직 공개된 코스가 없어요.` : '아직 공개된 코스가 없어요. 다녀온 코스를 열어 첫 코스를 공개해보세요.'}</p>}
-      <p className="s">운영팀이 고른 추천 코스가 맨 위에 나오고, 그다음은 좋아요가 많은 순서예요. 같으면 많이 담아 간 코스가 먼저 나와요.</p>
+        <button type="button" className="nm" onClick={() => { setSel(c); setSay(''); scrollTo(0, 0) }}>{sort === 'hot' && <span className="n">{i + 1}</span>}<span style={{ flex: 1, textAlign: 'left' }}><b>{c.title}{c.picked && <> <span className="tag">추천</span></>}</b><span className="s">{name(c)} <Badge n={c.tier} size={16} /> · {[ [...new Set(c.stops.map(s => sidoOf(s.address)).filter(Boolean))].join('·'), `${c.stops.length}곳`].filter(Boolean).join(' · ')}</span><span className="s">{c.stops.map(s => s.name).join(' → ')}</span></span></button>
+        <div className="row">{heart(c)}<span className="s">{[won(c.cost), ...c.vibes, c.average && `★ ${c.average} (${c.reviews})`, c.copies > 0 && `담아 간 회원 ${c.copies}명`].filter(Boolean).join(' · ')}</span></div></li>)}</ol>
+        : <p className="s" style={{ textAlign: 'center' }}>{vibe || region ? `${[region, vibe].filter(Boolean).join(' · ')} 코스가 아직 없어요.` : '아직 공개된 코스가 없어요. 다녀온 코스를 열어 첫 코스를 공개해보세요.'}</p>}
+      <p className="s">{sort === 'cheap' ? '예산을 적은 코스가 낮은 순서로 먼저 나와요. 예산은 올린 회원이 직접 적은 거라 실제와 다를 수 있어요.' : sort === 'new' ? '최근에 공개한 순서예요.' : '운영팀이 고른 추천 코스가 맨 위에 나오고, 그다음은 좋아요가 많은 순서예요. 같으면 많이 담아 간 코스가 먼저 나와요.'}</p>
     </>
   )
 }

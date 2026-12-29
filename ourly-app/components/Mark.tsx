@@ -1,0 +1,3 @@
+const D = ['', 'M6 21V3.500M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0', 'M12 20C6 15.500 4 12.500 4 9a4 4 0 0 1 8-1.500A4 4 0 0 1 20 9c0 3.500-2 6.500-8 11Z', 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1.100 5.900L12 16.900 6.700 19.700l1.100-5.900L3.500 9.700l5.900-.8Z', 'M4 11l8-7 8 7v9h-5.500v-5h-5v5H4Z']
+/** 점령 지도에 꽂히는 모양. 0은 왕관 그림. */
+export const Mark = ({ n = 0, size = 22 }: { n?: number; size?: number }) => n && D[n] ? <svg className="mark" viewBox="0 0 24 24" width={size} height={size} fill="#fbd05e" stroke="#7a4b12" strokeWidth="1.800" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={D[n]} /></svg> : <img src="/crown.webp" alt="" width={size} height={Math.round(size * 18 / 22)} />

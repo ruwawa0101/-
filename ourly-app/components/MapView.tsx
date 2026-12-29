@@ -204,7 +204,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
 
 type CardProps = { facts?: Facts; reFacts: () => void; place: Place; linked: boolean; today: string; busy: boolean; near: Place[]; act: (f: () => Promise<State>, change?: (p: Place) => Place) => void; checkIn: (p: Place) => Promise<State>; close: () => void; remove: () => void }
 function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, checkIn, close, remove }: CardProps) {
-  const links = openLinks(p), [date, setDate] = useState(p.visited_on ?? today), [more, setMore] = useState(false), [same, setSame] = useState('')
+  const links = openLinks(p), [date, setDate] = useState(p.visited_on ?? today), [more, setMore] = useState(false), [until, setUntil] = useState(''), [same, setSame] = useState('')
   const { shown: kinds, of } = useKinds(), [canKind, setCanKind] = useState(false), [kinding, setKinding] = useState(false)
   useEffect(() => { createClient().rpc('can_set_kind', { place: p.id }).then(({ data }) => setCanKind(data === true)) }, [p.id])
   const [mine, setMine] = useState(false), [asking, ask] = useState(false)
@@ -228,6 +228,7 @@ function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, c
       {mine && (asking ? <div className="stack note"><p>이 장소를 지울까요? {linked ? '둘이' : '내가'} 남긴 방문일, 방문 인증, 후기, 버킷 기록과 코스에 담긴 것도 함께 사라져요. 되돌릴 수 없어요.</p><div className="row"><button type="button" className="go" disabled={busy} onClick={remove}>{busy ? '잠시만요…' : '지우기'}</button><button type="button" onClick={() => ask(false)}>취소</button></div></div> : <button type="button" className="link" onClick={() => ask(true)}>잘못 추가했어요, 장소 지우기</button>)}
       {p.is_public && <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>정보가 다른가요?</button>}
       {more && <div className="stack"><div className="row"><button type="button" disabled={busy} onClick={() => act(() => report(p.id, 'closed'))}>문을 닫았어요</button><button type="button" disabled={busy} onClick={() => act(() => report(p.id, 'wrong'))}>이름이나 위치가 달라요</button></div>
+        {p.ends_on && <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1 }}>끝나는 날이 달라요<input type="date" value={until} min="2020-01-01" onChange={e => setUntil(e.target.value)} /></label><button type="button" disabled={busy || !until} onClick={() => act(async () => { const { error } = await createClient().rpc('report_dates', { place: p.id, ends: until }); return error ? { error: errorText(error) } : { ok: '알려주셔서 고마워요. 확인되면 날짜가 바뀌어요.' } })}>알리기</button></div>}
         {others.length > 0 && <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1 }}>같은 장소가 또 있어요<select value={same} onChange={e => setSame(e.target.value)}><option value="">골라주세요</option>{others.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button type="button" disabled={busy || !same} onClick={() => act(() => report(p.id, 'duplicate', same))}>알리기</button></div>}</div>}
     </section>
   )

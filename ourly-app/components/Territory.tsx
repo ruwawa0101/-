@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { day, need, paint, type Mine, type Region, type Spot, type Team } from '@/lib/territory'
 import { SIDO } from '@/lib/recent'
 import { Badge } from './Badge'
+import { Mark } from './Mark'
 import { KoreaMap } from './KoreaMap'
 import { CharacterImage } from './CharacterImage'
 
@@ -41,7 +42,7 @@ export function Territory({ map, linked }: { map: Spot[]; linked: boolean }) {
       <div className="row"><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>점령 지도</button><button type="button" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 기록</button></div>
       {err && <p className="err" role="alert">{err}</p>}
       {view === 'map' ? <>
-        <KoreaMap label="점령 지도" sel={sel} fill={r => paint(at(r))} onPick={setSel} mark={r => { const o = at(r); return o && <><img src="/crown.webp" alt="" width={22} height={18} /><Face t={o} /></> }} />
+        <KoreaMap label="점령 지도" sel={sel} fill={r => paint(at(r))} onPick={setSel} mark={r => { const o = at(r); return o && <><Mark n={o.mark} /><Face t={o} /></> }} />
         <p className="s" style={{ textAlign: 'center' }}>지역을 누르거나 확대하면 동네별 주인이 보여요.</p>
         <label>지역 고르기<select value={sido} onChange={e => setSel(e.target.value)}>{['전체', ...SIDO].map(r => <option key={r}>{r}</option>)}</select></label>
         {!now ? <p className="s">불러오는 중이에요…</p> : <>

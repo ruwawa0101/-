@@ -43,7 +43,7 @@ function PushKeys() {
     </section>
   )
 }
-const ACT: Record<string, string> = { hide: '신고된 것을 가렸어요', keep: '신고를 문제없음으로 두었어요', place_close: '닫은 곳으로 표시했어요', place_merge: '장소를 합쳤어요', place_keep: '장소 신고를 그대로 두었어요', place_fix: '장소 정보를 고쳤어요', suspend: '정지했어요', unsuspend: '정지를 풀었어요', post_points: '글 점수를 바꿨어요', cut_points: '점수를 뺐어요', give_points: '점수를 돌려줬어요', tier: '등급을 바꿨어요', pass: '체험권', code: '체험권 코드를 만들었어요', perk: '기능 잠금을 바꿨어요', pick: '추천에 올렸어요', unpick: '추천에서 내렸어요', push_keys: '휴대폰 알림을 준비했어요' }
+const ACT: Record<string, string> = { hide: '신고된 것을 가렸어요', keep: '신고를 문제없음으로 두었어요', place_close: '닫은 곳으로 표시했어요', place_merge: '장소를 합쳤어요', place_keep: '장소 신고를 그대로 두었어요', place_dates: '팝업 끝나는 날을 바꿨어요', place_fix: '장소 정보를 고쳤어요', suspend: '정지했어요', unsuspend: '정지를 풀었어요', post_points: '글 점수를 바꿨어요', cut_points: '점수를 뺐어요', give_points: '점수를 돌려줬어요', tier: '등급을 바꿨어요', pass: '체험권', code: '체험권 코드를 만들었어요', perk: '기능 잠금을 바꿨어요', pick: '추천에 올렸어요', unpick: '추천에서 내렸어요', push_keys: '휴대폰 알림을 준비했어요' }
 const KIND: Record<string, string> = { post: '글', review: '장소 후기', comment: '댓글', profile: '프로필', inquiry: '문의', course: '코스', course_review: '코스 후기' }
 type Row = { id: number; who: string | null; action: string; target: string; note: string; at: string }
 const more = (r: Row) => r.action === 'tier' ? TIERS[+r.note] : r.action === 'pass' ? +r.note ? `${r.note}일 줬어요` : '끝냈어요' : ['post_points', 'perk'].includes(r.action) ? (r.note || r.target) === 'true' ? '켬' : '끔' : /^[0-9a-f-]{36}$/.test(r.note) ? '한 곳' : r.action === 'pick' || r.action === 'unpick' ? KIND[r.note.split(' ')[0]] ?? '' : r.note

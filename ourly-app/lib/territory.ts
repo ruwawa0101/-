@@ -1,6 +1,6 @@
 import { COLORS } from './look.ts'
 
-export type Team = { name: string; character_key?: string; duo: boolean; ours: boolean; state: 'open' | 'anon' | 'blocked' | 'gone'; hue?: number; flag?: number; who?: string | null; avatar?: string | null; frame?: number; tier?: number }
+export type Team = { name: string; character_key?: string; duo: boolean; ours: boolean; state: 'open' | 'anon' | 'blocked' | 'gone'; hue?: number; flag?: number; mark?: number; who?: string | null; avatar?: string | null; frame?: number; tier?: number }
 export type Spot = { region: string; owner: Team; since: string }
 export type Region = {
   owner: Team | null; since: string | null; top: number; mine: { score: number; visits: number; likes: number; rank: number } | null

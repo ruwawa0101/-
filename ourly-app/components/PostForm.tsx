@@ -62,13 +62,14 @@ export function PostForm({ uid, now, urls, ours, at, text = '', linked, today, o
         try { const t = await box.upload(thumb(path), await shrink(p.blob!, 480), { contentType: 'image/jpeg', cacheControl: '31536000' }); if (!t.error) sent.push(thumb(path)) } catch { /* 위와 같다 */ }
       }
       setBusy('저장 중…')
-      const { data, error } = await db.rpc('save_post', { body, photos, day, open: open !== 'us', fans: open === 'fans', tags: tagList, place: spot?.id ?? null, post: now?.id ?? null, videos, address: spot ? '' : addr })
+      const { data, error } = await db.rpc('save_post', { body, photos, day, open: open !== 'us', fans: open === 'fans', tags: tagList, sponsored: ad, place: spot?.id ?? null, post: now?.id ?? null, videos, address: spot ? '' : addr })
       if (error) throw new Error(errorText(error))
       const gone = now?.photos.filter(p => !photos.includes(p)) ?? []
       if (gone.length) await box.remove(withThumbs(gone))
       onSaved(data === 'waiting' ? open === 'fans' ? '올렸어요. 대표자가 승인하면 팔로워에게 보여요.' : '올렸어요. 대표자가 승인하면 모두에게 보여요.' : now ? '글을 고쳤어요.' : spot ? `피드에 올렸어요. ${spot.name}도 지도에 저장했어요.` : '피드에 올렸어요.')
     } catch (e) { if (sent.length) await box.remove(sent); setErr((e as Error).message); setBusy('') }
   }
+  const [ad, setAd] = useState(now?.ad ?? false)
   const shift = (i: number, by: number) => setPics(move(pics, i, i + by))
   const mine = ours.filter(p => p.visited_on).slice(0, 8)
   return (
@@ -98,6 +99,7 @@ export function PostForm({ uid, now, urls, ours, at, text = '', linked, today, o
           <p className="s">장소나 주소를 넣고 공개하면, 지도에서 그 장소나 주소를 찾는 사람에게 후기처럼 보여요. 집 주소는 적지 마세요.</p></div>}
       <fieldset className="who2 w3"><legend>누가 볼 수 있나요?</legend>{([['us', linked ? '우리만' : '나만'], ['fans', '팔로워만'], ['all', '모두에게']] as const).map(([k, n]) => <label key={k}><input type="radio" name="open" checked={open === k} onChange={() => setOpen(k)} />{n}</label>)}</fieldset>
       {open !== 'us' && <p className="s">{open === 'fans' ? '팔로우한 회원만 볼 수 있어요. 누구나 팔로우할 수 있으니 완전히 숨겨지는 것은 아니에요.' : '로그인한 회원 모두가 볼 수 있어요. 데이트한 날은 달까지만 보여요.'} 집이나 회사, 연락처가 보이지 않는지 확인하고, 다른 사람 얼굴은 허락을 받고 올려주세요.</p>}
+      <label className="check"><input type="checkbox" checked={ad} onChange={e => setAd(e.target.checked)} />대가를 받은 글이에요</label>{ad && <p className="s">글에 &lsquo;광고&rsquo; 표시가 붙어요. 돈, 제품, 초대권을 받았거나 할인을 받고 쓴 글이면 꼭 켜주세요.</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row"><button className="go" disabled={!!busy}>{busy || (now ? '저장' : '올리기')}</button><button type="button" disabled={!!busy} onClick={onClose}>취소</button></div>
     </form>

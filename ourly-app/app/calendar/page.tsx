@@ -19,7 +19,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <main>
       <Top title={on ? '우리 캘린더' : '내 캘린더'} />
-      <Calendar today={now} adding={q.add === '1'} next={upcoming({ since, wed, people, events: events.data ?? [], courses: plans, goals: goals.data ?? [] }, now)} linked={!!on} source={{ since, wed, people, events: events.data ?? [], courses: courses.data ?? [], visits }} />
+      <Calendar today={now} adding={q.add === '1'} next={upcoming({ since, wed, people, events: events.data ?? [], courses: plans, goals: goals.data ?? [] }, now)} linked={!!on} main={couple?.main_day ?? 'since'} source={{ since, wed, people, events: events.data ?? [], courses: courses.data ?? [], visits }} />
     </main>
   )
 }

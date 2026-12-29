@@ -1,14 +1,14 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { addAnniversary, deleteAnniversary, saveSince, saveWed } from '@/app/actions'
+import { addAnniversary, deleteAnniversary, saveMainDay, saveSince, saveWed } from '@/app/actions'
 import { korean, type Upcoming } from '@/lib/dates'
 import { cells, googleLink, monthMarks, nextMonth, type Mark } from '@/lib/recent'
 import { ActionForm } from './ActionForm'
 
-type Props = { source: Parameters<typeof monthMarks>[0]; today: string; adding: boolean; linked: boolean; next: Upcoming[] }
+type Props = { source: Parameters<typeof monthMarks>[0]; today: string; adding: boolean; linked: boolean; main: 'since' | 'wed'; next: Upcoming[] }
 const KIND: Record<Mark['kind'], string> = { day: '기념일', course: '코스', visit: '다녀온 곳' }
-export function Calendar({ source, today, adding, linked, next }: Props) {
+export function Calendar({ source, today, adding, linked, main, next }: Props) {
   const [ym, setYm] = useState(today.slice(0, 7)), [day, setDay] = useState(today), form = useRef<HTMLElement>(null)
   const marks = monthMarks(source, ym), list = marks[day] ?? []
   useEffect(() => { if (adding) form.current?.scrollIntoView({ block: 'center' }) }, [adding])
@@ -29,6 +29,7 @@ export function Calendar({ source, today, adding, linked, next }: Props) {
       <section className="card" ref={form}><h2>기념일 추가</h2><ActionForm action={addAnniversary} label="추가"><label>이름<input name="title" required maxLength={30} placeholder="예: 첫 여행" /></label><label>날짜<input type="date" name="date" required defaultValue={day} key={day} /></label><label className="check"><input type="checkbox" name="yearly" defaultChecked />매년 반복</label></ActionForm></section>
       <section className="card"><h2>처음 만난 날</h2><ActionForm action={saveSince} label="저장"><label>날짜<input type="date" name="since" max={today} defaultValue={source.since ?? ''} key={source.since ?? ''} /></label></ActionForm><p className="s">디데이와 100일 단위 기념일이 자동으로 채워져요.</p></section>
       {linked && <section className="card" id="wed"><h2>결혼한 날 <span className="s">(선택)</span></h2><ActionForm action={saveWed} label="저장"><label>날짜<input type="date" name="wed" defaultValue={source.wed ?? ''} key={source.wed ?? ''} /></label></ActionForm><p className="s">결혼기념일이 자동으로 채워져요. 앞으로 할 결혼식 날짜를 적으면 남은 날을 세어드려요. 비우고 저장하면 지워져요.</p></section>}
+      {linked && source.wed && source.wed <= today && <section className="card"><h2>홈에 크게 보여줄 날</h2><ActionForm action={saveMainDay} label="저장"><fieldset className="who2" key={main}><legend>어느 날부터 셀까요?</legend><label><input type="radio" name="main" value="since" defaultChecked={main !== 'wed'} />처음 만난 날</label><label><input type="radio" name="main" value="wed" defaultChecked={main === 'wed'} />결혼한 날</label></fieldset></ActionForm></section>}
     </>
   )
 }

@@ -4,12 +4,12 @@ import type { Category } from './place'
 
 export type Post = {
   id: string; author: string; mine: boolean; ours: boolean; nickname: string; character_key: string; body: string; photos: string[]; videos: string[]; address: string; team: (Omit<Team, 'shown'>) | null; day: string; is_public: boolean; waiting: boolean; hidden: boolean
-  created_at: string; place: { id: string; name: string; category: Category; address: string } | null; likes: number; liked: boolean; comments: number; kept: boolean; tier: number; fans: boolean; tags: string[]; picked: boolean; can_pick: boolean
+  created_at: string; place: { id: string; name: string; category: Category; address: string } | null; likes: number; liked: boolean; comments: number; kept: boolean; tier: number; fans: boolean; ad: boolean; tags: string[]; picked: boolean; can_pick: boolean
 }
 export type Review = { id: string; mine: boolean; ours: boolean; nickname: string; character_key: string; stars: number; body: string; visited_on: string; nth: number; waiting: boolean; down: boolean; hidden: boolean }
 export type Reviews = { average: number | null; teams: number; ours: number; list: Review[] }
 export const PAGE = 20, MAX_PHOTOS = 5, MAX_REVIEWS = 3
-export const REASONS = { spam: '광고, 도배', abuse: '욕설, 비방', sexual: '선정적인 내용', privacy: '얼굴, 연락처 같은 개인정보', fake: '거짓 정보', other: '그 밖의 문제' } as const
+export const REASONS = { spam: '광고, 도배', abuse: '욕설, 비방', sexual: '선정적인 내용', privacy: '얼굴, 연락처 같은 개인정보', fake: '거짓 정보', ad: '광고 표시가 없어요', other: '그 밖의 문제' } as const
 
 /** 목록에 쓰는 작은 사진(480px). 올릴 때 큰 사진과 함께 만든다. 예전 사진에는 없어서 큰 사진을 대신 보여준다. */
 export const thumb = (path: string) => path.replace(/\.jpg$/, '_t.jpg')

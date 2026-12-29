@@ -73,6 +73,15 @@ export async function saveWed(_: State, f: FormData): Promise<State> {
   return { ok: wed ? '저장했어요.' : '결혼한 날을 지웠어요.' }
 }
 
+export async function saveMainDay(_: State, f: FormData): Promise<State> {
+  const main_day = text(f, 'main') === 'wed' ? 'wed' : 'since', { db } = await requireUser(), { data: id, error } = await db.rpc('create_couple')
+  if (error) return { error: errorText(error) }
+  const { error: e } = await db.from('couples').update({ main_day }).eq('id', id)
+  if (e) return { error: errorText(e) }
+  revalidatePath('/', 'layout')
+  return { ok: '홈에 보여줄 날을 바꿨어요.' }
+}
+
 export async function addAnniversary(_: State, f: FormData): Promise<State> {
   const title = text(f, 'title'), on_date = text(f, 'date')
   if (!title || [...title].length > 30) return { error: '이름은 1~30자로 적어주세요.' }

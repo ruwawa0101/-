@@ -45,6 +45,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [] }, now)[0]
   const wed = on ? couple.wed : null, wedLine = wed ? wed > now ? `결혼식 D-${daysBetween(now, wed)}` : `결혼 ${dayCount(wed, now).toLocaleString('ko')}일째` : ''
   const memory: Past | null = old && { title: old.kind === 'year' ? `${old.n}년 전 오늘` : old.kind === 'day' ? '100일 전 오늘' : '한 달 전 오늘', day: old.day, more: [...new Set(old.posts.flatMap(p => p.place?.name ?? []))].join(', '), shots: old.posts.map(p => ({ id: p.id, url: p.photos.length ? small(urls, p.photos[0]) ?? '' : `https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg` })) }
+  const bigWed = !!wed && wed <= now && couple?.main_day === 'wed', sinceLine = bigWed && couple?.since ? `만난 지 ${dayCount(couple.since, now).toLocaleString('ko')}일` : ''
   const kinds = on ? [me, partner].map(p => parseCharacter(p.character_key).kind) : [], together = kinds.includes('peach') && kinds.includes('butter')
   const other = partner?.character_key ?? (parseCharacter(me.character_key).kind === 'butter' ? 'peach' : 'butter')
   return (
@@ -55,7 +56,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 4H142C190 4 204 36 222 66L170 96H30A28 28 0 0 1 2 68V32A28 28 0 0 1 30 4Z" fill="light-dark(#fff0f4,#4d3841)" /><path d="M206 14c-6-3-9-6-8.500-10 .5-3 5-4.500 7-1 1-4 6-4 7-.5 1 4-1.500 8-5.500 11.500Z" fill="#f58bab" /></svg>
           <div className="duo2">{together ? <img src="/characters/couple.webp" alt="" width={944} height={463} /> : <><CharacterImage value={me.character_key} joy={!!on} /><span className={on ? '' : 'off'}><CharacterImage value={other} joy={!!on} /></span></>}</div>
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 96H128C172 93 200 84 240 80 284 76 326 80 358 86V92C330 95 300 96 260 96Z" fill="light-dark(#fee6ed,#4a363e)" /><path d="M134 95C172 93 200 84 240 80 284 76 326 80 358 86" fill="none" stroke="light-dark(#ee86a4,#c4687f)" strokeWidth="2.400" strokeLinecap="round" /></svg>
-          <Link href="/calendar">{couple?.since ? <><b>D+{dayCount(couple.since, now).toLocaleString('ko')}</b><span>{on ? couple.name || `${me.nickname} ♥ ${partner.nickname}` : '처음 만난 날부터'}</span>{wedLine && <span className="wed">{wedLine}</span>}</> : <><b className="sm">만난 날 등록하기 ›</b><span>디데이가 자동으로 채워져요</span></>}</Link>
+          <Link href="/calendar">{couple?.since || bigWed ? <><b>D+{dayCount(bigWed ? wed! : couple!.since!, now).toLocaleString('ko')}</b><span>{on ? couple!.name || `${me.nickname} ♥ ${partner.nickname}` : '처음 만난 날부터'}</span>{(bigWed ? '결혼한 날부터' : wedLine) && <span className="wed">{bigWed ? sinceLine || '결혼한 날부터' : wedLine}</span>}</> : <><b className="sm">만난 날 등록하기 ›</b><span>디데이가 자동으로 채워져요</span></>}</Link>
         </section>
         {q.welcome && on && <p className="note" role="status">{partner.nickname}님과 연결됐어요!</p>}
         {q.ended && !on && <p className="note" role="status">연결을 끊었어요. 함께 쓴 기록은 30일 뒤에 지워져요. 그 전에는 <Link href="/settings#link">마이</Link>에서 다시 연결할 수 있어요.</p>}

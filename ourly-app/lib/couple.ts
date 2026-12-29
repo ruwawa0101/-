@@ -3,7 +3,7 @@ import { TERMS_DATE } from './legal'
 import { requireUser } from './supabase/server'
 
 export type Profile = { id: string; nickname: string; birthday: string | null; character_key: string }
-export type Couple = { id: string; status: 'waiting' | 'active' | 'ended'; rep_id: string | null; since: string | null; name: string; wed?: string | null }
+export type Couple = { id: string; status: 'waiting' | 'active' | 'ended'; rep_id: string | null; since: string | null; name: string; wed?: string | null; main_day?: 'since' | 'wed' }
 
 /** 화면에 필요한 우리 정보. 볼 수 있는 범위는 데이터베이스가 정한다. */
 export async function loadUs(next = '/') {

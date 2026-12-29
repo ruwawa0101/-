@@ -1,9 +1,9 @@
 import type { Place } from './place'
 
 export const MAX_STOPS = 10
-export type Course = { id: string; title: string; on_date: string | null; done_on: string | null; version: number; mine: boolean; is_public: boolean; waiting: boolean; hidden: boolean; memo: string; can_ok: boolean; stops: Place[] }
+export type Course = { id: string; title: string; on_date: string | null; done_on: string | null; version: number; mine: boolean; is_public: boolean; waiting: boolean; hidden: boolean; memo: string; cost: number | null; vibes: string[]; can_ok: boolean; stops: Place[] }
 /** 모두에게 공개된 코스. 다녀온 날짜는 들어 있지 않다. */
-export type PublicCourse = { id: string; title: string; memo: string; who: string; tier: number; nickname: string; character_key: string; face: { avatar: string | null; frame: number }; team: { name: string; avatar: string | null; frame: number } | null; ours: boolean; picked: boolean; can_pick: boolean; likes: number; liked: boolean; copies: number; copied: boolean; average: number | null; reviews: number; stops: Place[] }
+export type PublicCourse = { id: string; title: string; memo: string; cost: number | null; vibes: string[]; who: string; tier: number; nickname: string; character_key: string; face: { avatar: string | null; frame: number }; team: { name: string; avatar: string | null; frame: number } | null; ours: boolean; picked: boolean; can_pick: boolean; likes: number; liked: boolean; copies: number; copied: boolean; average: number | null; reviews: number; stops: Place[] }
 
 type At = { lat: number; lng: number }
 /** 두 곳의 직선거리(m). 데이터베이스의 계산과 같은 식이다. */
