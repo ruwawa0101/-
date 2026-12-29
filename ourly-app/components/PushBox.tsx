@@ -15,8 +15,17 @@ export function PushBox({ first, ready }: { first: Prefs; ready: string | null }
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) { setState(ios ? 'ios' : 'none'); return }
     if (Notification.permission === 'denied') { setState('denied'); return }
-    current().then(s => setState(s && Notification.permission === 'granted' ? 'on' : 'off'), () => setState('off'))
-  }, [])
+    // 휴대폰에 남은 알림이 지금 서버의 것인지 확인한다. 서버를 옮기면 예전 것은 알림이 오지 않아서 다시 켜야 한다.
+    const check = async () => {
+      const s = await current()
+      if (!s || Notification.permission !== 'granted') return 'off'
+      const key = b64(s.options?.applicationServerKey ?? null)
+      if (ready && key && key !== ready) { await s.unsubscribe(); setSay('알림 서버가 바뀌었어요. 알림을 한 번만 다시 켜주세요.'); return 'off' }
+      if (ready) await db.rpc('save_push', { endpoint: s.endpoint, p256dh: b64(s.getKey('p256dh')), auth: b64(s.getKey('auth')) })
+      return 'on'
+    }
+    check().then(setState, () => setState('off'))
+  }, [db, ready])
   const on = () => start(async () => {
     setErr(''); setSay('')
     try {
