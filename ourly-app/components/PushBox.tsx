@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { errorText } from '@/lib/errors'
 import { b64, bytes, current, turnOff } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
@@ -7,9 +8,9 @@ import { createClient } from '@/lib/supabase/client'
 type Prefs = { us: boolean; social: boolean; days: boolean; news: boolean; quiet: boolean; days_at?: number[] }
 type Key = 'us' | 'social' | 'days' | 'news' | 'quiet'
 const WHEN = [[7, '7일 전'], [3, '3일 전'], [1, '하루 전'], [0, '당일']] as const
-const NAMES: [Key, string, string][] = [['us', '상대방 소식', '새 사진, 버킷, 승인 요청'], ['social', '다른 회원 소식', '좋아요, 댓글, 팔로우, 문의, 점령'], ['days', '다가오는 날', '기념일, 생일, 코스, 팝업 마감. 아침 9시에 와요'], ['news', '공지와 등급', '공지, 요청 답변, 등급, 체험권'], ['quiet', '내용 숨기기', "잠금화면에 '새 소식이 있어요'라고만 보여요"]]
+const NAMES: [Key, string, string][] = [['us', '상대방 소식', '새 사진, 일정, 버킷, 승인 요청'], ['social', '다른 회원 소식', '좋아요, 댓글, 팔로우, 문의, 점령'], ['days', '일정과 다가오는 날', '데이트 일정 알림은 정한 때에, 기념일·생일·코스·팝업은 아침 9시에 와요'], ['news', '공지와 등급', '공지, 요청 답변, 등급, 체험권'], ['quiet', '내용 숨기기', "잠금화면에 '새 소식이 있어요'라고만 보여요"]]
 /** 앱을 꺼도 오는 알림. 휴대폰마다 따로 켠다. */
-export function PushBox({ first, ready }: { first: Prefs; ready: string | null }) {
+export function PushBox({ first, ready, admin = false }: { first: Prefs; ready: string | null; admin?: boolean }) {
   const db = useMemo(() => createClient(), []), [state, setState] = useState<'load' | 'off' | 'on' | 'denied' | 'ios' | 'none'>('load'), [prefs, setPrefs] = useState(first), [say, setSay] = useState(''), [err, setErr] = useState(''), [busy, start] = useTransition()
   useEffect(() => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -49,6 +50,7 @@ export function PushBox({ first, ready }: { first: Prefs; ready: string | null }
       {state === 'load' ? <p className="s">확인하는 중이에요…</p> : state === 'ios' ? <><p>아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림을 켤 수 있어요.</p><ol className="s"><li>사파리에서 아래 공유 버튼을 눌러요.</li><li>'홈 화면에 추가'를 눌러요.</li><li>홈 화면의 Ourly를 열고 여기로 다시 와서 켜요.</li></ol><p className="s">iOS 16.4 이상이어야 해요.</p></>
         : state === 'none' ? <p className="s">이 브라우저는 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어주세요.</p>
         : state === 'denied' ? <p>알림이 막혀 있어요. 휴대폰 설정의 앱 알림에서 Ourly(또는 브라우저) 알림을 허용한 뒤 다시 열어주세요.</p>
+        : !ready && admin ? <><p>알림 서버가 아직 꺼져 있어요. <b>운영자 화면</b>에서 &lsquo;휴대폰 알림 준비하기&rsquo;를 한 번 누르면 모든 회원이 켤 수 있어요.</p><Link className="btn go" href="/admin">운영자 화면 열기</Link></>
         : !ready ? <p className="s">알림을 준비하고 있어요. 준비되면 여기에서 켤 수 있어요.</p>
         : state === 'off' ? <><p className="s">켜두면 앱을 꺼도 새 소식이 와요. 휴대폰마다 한 번씩 켜주세요.</p><button type="button" className="go" disabled={busy} onClick={on}>{busy ? '잠시만요…' : '알림 켜기'}</button></>
         : <><div className="row"><button type="button" disabled={busy} onClick={test}>시험 알림 받기</button><button type="button" disabled={busy} onClick={off}>이 휴대폰 알림 끄기</button></div>

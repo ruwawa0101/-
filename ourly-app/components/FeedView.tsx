@@ -24,8 +24,8 @@ type Which = 'us' | 'all' | 'follow' | 'saved' | 'member'
 type Look = 'grid' | 'one' | 'day'
 type Month = { month: string; older: string | null; newer: string | null; list: Post[] }
 export type First = { posts: Post[]; urls: Record<string, string>; faces: Record<string, Face> }
-type Props = { us: Us; rep: boolean; ours: Place[]; days: number | null; dates: number; spots?: number; fans?: { followers: number; followings: number; tier: number } | null; today: string; fresh: boolean; at: { id: string; name: string } | null; text?: string; which: Which; open: string; first?: First | null; who?: string; theme?: number; team?: Team | null; links?: Links }
-export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, fresh, at, text = '', which, open, first = null, who, theme = 0, team = null, links }: Props) {
+type Props = { us: Us; rep: boolean; ours: Place[]; days: number | null; dates: number; spots?: number; fans?: { followers: number; followings: number; tier: number } | null; today: string; fresh: boolean; at: { id: string; name: string } | null; text?: string; plan?: { day: string; after: number | null }; which: Which; open: string; first?: First | null; who?: string; theme?: number; team?: Team | null; links?: Links }
+export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, fresh, at, text = '', plan, which, open, first = null, who, theme = 0, team = null, links }: Props) {
   const db = useMemo(() => createClient(), []), router = useRouter(), linked = !!us.partner
   const [tab, setTab] = useState<Which>(which), [posts, setPosts] = useState<Post[] | null>(first?.posts ?? null), [more, setMore] = useState(first?.posts.length === PAGE), [urls, setUrls] = useState<Record<string, string>>(first?.urls ?? {})
   const [sel, setSel] = useState(open), [form, setForm] = useState<Post | 'new' | null>(null), [say, setSay] = useState(''), [err, setErr] = useState(''), [asking, ask] = useState(''), [talk, setTalk] = useState(open), [faces, setFaces] = useState<Record<string, Face>>(first?.faces ?? {}), [q, setQ] = useState(''), [tag, setTag] = useState('')
@@ -35,7 +35,7 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
   const [cal, setCal] = useState<Month | null>(null)
   useEffect(() => { try { const v = localStorage.getItem('ourly-feed'); if (v === 'grid' || v === 'one' || v === 'day') setLook(v) } catch { /* 기억하지 못해도 쓸 수 있다 */ } }, [])
   // 주소를 되돌리면 고른 장소가 사라지므로, 글쓰기를 여는 순간의 것을 잡아둔다.
-  const [seed, setSeed] = useState<{ at: typeof at; text: string }>({ at: null, text: '' })
+  const [seed, setSeed] = useState<{ at: typeof at; text: string; plan?: typeof plan }>({ at: null, text: '' })
   const view = (v: Look) => { setLook(v); try { localStorage.setItem('ourly-feed', v) } catch { /* 위와 같다 */ } }
   const turn = useRef(0) // 탭을 빨리 바꿔도 늦게 온 답이 섞이지 않게 한다
   const load = useCallback(async (before?: string) => {
@@ -58,7 +58,7 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
   // 서버가 보내준 글이 있으면 먼저 보여주고, 뒤에서 새 글이 있는지 다시 확인한다.
   const given = useRef(!!first)
   useEffect(() => { if (given.current) given.current = false; else setPosts(null); load() }, [load])
-  useEffect(() => { if (fresh) { setSeed({ at, text }); setForm('new'); setSel(''); router.replace('/feed', { scroll: false }) } }, [fresh, router]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (fresh) { setSeed({ at, text, plan }); setForm('new'); setSel(''); router.replace('/feed', { scroll: false }) } }, [fresh, router]) // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (t: Which) => { setTab(t); setSel(''); setForm(null); setSay(''); setQ(''); setTag('') }
   const change = (id: string, f: (p: Post) => Post) => { const g = (p: Post) => p.id === id ? f(p) : p; setPosts(l => l?.map(g) ?? null); setCal(c => c && { ...c, list: c.list.map(g) }) }
   const drop = (id: string, text: string) => { setPosts(l => l?.filter(p => p.id !== id) ?? null); setCal(c => c && { ...c, list: c.list.filter(p => p.id !== id) }); setSel(''); setSay(text); ask('') }
@@ -85,13 +85,13 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
     const { error } = await db.rpc('answer_public', { kind: 'post', item: p.id, agree })
     if (error) setErr(errorText(error)); else { change(p.id, x => ({ ...x, waiting: false, is_public: agree })); setSay(agree ? '모두에게 공개했어요.' : '우리만 보기로 돌렸어요.') }
   }
-  if (form) return <PostForm key={form === 'new' ? 'new' : form.id} uid={us.me.id} now={form === 'new' ? undefined : form} urls={urls} ours={ours} at={form === 'new' ? seed.at : null} text={form === 'new' ? seed.text : ''} linked={linked} today={today} onClose={() => setForm(null)} onSaved={text => { setForm(null); setSel(''); setSay(text); if (tab === 'us') { load(); if (daily) page(null) } else setTab('us'); router.refresh(); scrollTo(0, 0) }} />
+  if (form) return <PostForm key={form === 'new' ? 'new' : form.id} uid={us.me.id} now={form === 'new' ? undefined : form} urls={urls} ours={ours} at={form === 'new' ? seed.at : null} text={form === 'new' ? seed.text : ''} first={form === 'new' ? seed.plan : undefined} ask={linked && !rep} linked={linked} today={today} onClose={() => setForm(null)} onSaved={text => { setForm(null); setSel(''); setSay(text); if (tab === 'us') { load(); if (daily) page(null) } else setTab('us'); router.refresh(); scrollTo(0, 0) }} />
 
   const word = q.trim().toLowerCase(), list = (posts ?? []).filter(p => !word || [p.body, p.place?.name, p.place?.address, p.address, p.day, korean(p.day), ...p.tags.map(t => `#${t}`)].join(' ').toLowerCase().includes(word)), wait = (posts ?? []).filter(p => p.waiting && !p.mine)
   const card = (p: Post) => { const t = tab === 'us' ? null : p.team, name = t?.name ?? p.nickname, spot = p.place?.name ?? p.address; return (
     <article className="post" key={p.id}>
       <header className="row" style={{ flexWrap: 'nowrap' }}><Link href={`/member?id=${p.author}`} aria-label={`${name} 프로필`}><Avatar value={p.character_key} face={t ? { url: t.avatar ? urls[t.avatar] ?? '' : '', frame: t.frame } : faces[p.author]} /></Link><div style={{ flex: 1 }}><b>{name}</b> <Badge n={p.tier} />{p.ad && <> <span className="tag ad">광고</span></>}<br /><span className="s">{p.ours ? korean(p.day) : monthOf(p.day)}{spot && <> · {spot}</>}</span></div>
-        {p.ours && <span className="tag">{p.hidden ? '신고로 가려짐' : p.waiting ? '승인 기다리는 중' : p.is_public ? p.fans ? '팔로워만' : '모두에게' : linked ? '우리만' : '나만'}</span>}</header>
+        {p.ours && <span className="tag">{p.hidden ? '신고로 가려짐' : p.waiting ? '승인 기다리는 중' : p.open_on ? `${korean(p.open_on)} 공개 예정` : p.is_public ? p.fans ? '팔로워만' : '모두에게' : linked ? '우리만' : '나만'}</span>}</header>
       {p.photos.length > 0 && <Slides photos={p.photos} urls={urls} name={name} />}
       {p.videos.map((v, i) => <YouTubePreview key={v} url={`https://youtu.be/${v}`} title={`${name} 유튜브 영상 ${i + 1}`} />)}
       {p.body && <p className="body" style={{ whiteSpace: 'pre-wrap' }}>{p.body}</p>}

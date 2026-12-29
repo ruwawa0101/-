@@ -219,7 +219,7 @@ function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, c
       <FactBox place={p.id} all={facts} onSaved={reFacts} />
       <div className="two"><a className="btn" href={links.naver} target="_blank" rel="noopener noreferrer">네이버 지도</a><a className="btn" href={links.kakao} target="_blank" rel="noopener noreferrer">카카오맵</a></div>
       <button type="button" className={p.saved ? '' : 'go'} disabled={busy} onClick={() => act(() => setSaved(p.id, !p.saved), x => ({ ...x, saved: !p.saved }))}>{p.saved ? '저장 취소' : '저장하기'}</button>
-      <Link className="btn" href={`/courses?add=${p.id}`}>데이트 코스에 담기</Link>
+      <div className="two"><Link className="btn" href={`/courses?add=${p.id}`}>데이트 코스에 담기</Link>{p.closed ? null : <Link className="btn" href={`/calendar?place=${p.id}`}>일정 잡기</Link>}</div>
       <Link className="btn" href={`/feed?new=1&place=${p.id}`}>여기서 찍은 사진 올리기</Link>
       {!p.closed && (p.checked ? <p className="s">방문 인증을 마친 곳이에요.</p> : <div className="stack" style={{ gap: 4 }}><button type="button" disabled={busy} onClick={() => act(() => checkIn(p), x => ({ ...x, checked: true, visited_on: x.visited_on ?? today }))}>{busy ? '잠시만요…' : '현장에서 방문 인증'}</button><p className="s">장소 200m 안에서 인증돼요. 위치는 거리를 확인할 때만 쓰고 저장하지 않아요.</p></div>)}
       <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1 }}>다녀온 날<input type="date" value={date} max={today} onChange={e => setDate(e.target.value)} /></label><button type="button" disabled={busy || !date} onClick={() => act(() => setVisit(p.id, date), x => ({ ...x, visited_on: date }))}>{p.visited_on ? '바꾸기' : '다녀왔어요'}</button></div>

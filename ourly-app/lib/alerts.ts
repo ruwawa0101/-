@@ -2,6 +2,8 @@ import { korean, upcoming } from './dates.ts'
 import { TIERS } from './grade.ts'
 
 export type Alert = { kind: string; at: string; who: string | null; n: number; ref: string | null; title: string | null; fresh: boolean }
+/** 일정까지 남은 분 */
+const SOON: Record<number, string> = { 10080: '일주일 뒤', 4320: '3일 뒤', 1440: '내일', 180: '3시간 뒤', 60: '1시간 뒤', 30: '30분 뒤', 0: '오늘' }
 /** 앱 안 알림과 휴대폰 알림이 같은 문구를 쓴다. [문구, 열 화면] */
 export const line = (a: Alert): [string, string] => ({
   like: [`${a.who}님${a.n > 1 ? ` 외 ${a.n - 1}명` : ''}이 내 글을 좋아해요`, `/feed?id=${a.ref}`], comment: [`${a.who}님이 댓글을 남겼어요: ${a.title}`, `/feed?id=${a.ref}`], follow: [`${a.who}님이 나를 팔로우해요`, `/member?id=${a.ref}`],
@@ -13,6 +15,8 @@ export const line = (a: Alert): [string, string] => ({
   tier: [`축하해요! ${TIERS[a.n]} 등급이 됐어요`, '/grade'], tier_no: [`등급 신청이 통과하지 못했어요: ${a.title}`, '/grade'], pass: [`체험권을 받았어요. ${a.title && korean(a.title)}까지 쓸 수 있어요`, '/grade'], tier_ask: [`${a.who}님이 등급을 신청했어요`, '/admin?tab=grades'],
   reply: [`${a.who}님이 내 댓글에 답글을 남겼어요: ${a.title}`, `/feed?id=${a.ref}`], rejoin: [`${a.who}님이 다시 연결하자고 했어요`, '/settings#link'], try: ['알림이 잘 와요! 앱을 꺼도 새 소식을 알려드릴게요.', '/alerts'],
   notice: [`공지: ${a.title}`, '/help'], feedback: [`보낸 요청에 답이 왔어요${a.title ? `: ${a.title}` : ''}`, '/help?tab=ask'], feedback_ask: [`${a.who}님의 요청: ${a.title}`, '/admin?tab=notices'], report_ask: [`확인할 신고가 ${a.n}개 있어요`, '/admin?tab=reports'], place_report_ask: [`확인할 장소 정보 신고가 ${a.n}개 있어요`, '/admin?tab=places'], stopped: [`공개 활동이 정지됐어요: ${a.title}`, '/help?tab=ask'],
+  plan: [`${SOON[a.n] ?? '곧'}: ${a.title}`, `/calendar?plan=${a.ref}`], plan_done: [`'${a.title}' 잘 다녀왔나요? 사진을 남겨보세요`, `/feed?new=1&plan=${a.ref}`], plan_new: [`${a.who}님이 일정을 잡았어요: ${a.title}`, `/calendar?plan=${a.ref}`], plan_edit: [`${a.who}님이 일정을 바꿨어요: ${a.title}`, `/calendar?plan=${a.ref}`], plan_off: [`${a.who}님이 일정을 취소했어요: ${a.title}`, '/calendar'],
+  opened: [`예약한 글이 공개됐어요${a.title ? `: ${a.title}` : ''}`, `/feed?id=${a.ref}`],
   nudge: [`👉 ${a.who}님이 콕! '${a.title}' 같이 채워요`, `/bucket?id=${a.ref}`], space: [`무료 저장 공간이 ${a.n}% 찼어요`, '/admin'],
   bucket: [`${a.who}님이 '${a.title}' 버킷 후기를 남겼어요`, `/map?id=${a.ref}`], rep: [`${a.who}님이 대표자를 바꾸자고 했어요`, '/settings#link'], won: [`${a.title} 점령에 성공했어요!`, '/territory'], lost: [`다른 회원이 ${a.title}의 새 주인이 됐어요`, '/territory'],
 } as Record<string, [string, string]>)[a.kind] ?? ['새 소식이 있어요', '/']

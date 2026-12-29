@@ -91,7 +91,7 @@ test('다가오는 날에 코스가 함께 나온다', () => {
   assert.deepEqual(r, [{ course: 'c1', title: '산책', date: '2026-12-26', left: 3 }])
 })
 
-import { bucketSum, fill, search, type BucketRow, type Note } from '../lib/bucket.ts'
+import { bucketSum, fill, itemSum, search, toItems, todoFill, type BucketRow, type Note, type Todo } from '../lib/bucket.ts'
 test('버킷: 둘 다 남겨야 채워진다', () => {
   const n = (mine: boolean, visited_on: string, personal = false) => ({ id: visited_on + mine, mine, personal, visited_on, body: 'x' }) as Note
   const a = n(true, '2026-01-01'), b = n(false, '2026-01-01'), own = n(true, '2025-01-01', true)
@@ -101,11 +101,15 @@ test('버킷: 둘 다 남겨야 채워진다', () => {
   assert.deepEqual(bucketSum([row({}, [a, b]), row({}, [b]), row({ ends_on: '2025-12-01' }, []), row({ ends_on: '2025-12-01', visited_on: '2025-11-30' }, [])], true, '2026-01-05'), { all: 3, done: 1, turn: 1 })
 })
 
-test('버킷 검색: 이름, 주소, 카테고리, 후기에서 찾는다', () => {
-  const row = (id: string, name: string, body = '') => ({ place: { id, name, address: '서울 성동구', category: '카페' }, notes: body ? [{ body }] : [] }) as unknown as BucketRow
-  const rows = [row('1', '유리 온실'), row('2', '느린 커피', '창가 자리 최고')], cats = [{ id: 'k', name: '봄에 가기', personal: false, places: ['1'] }]
-  const ids = (q: string) => search(rows, cats, q).map(r => r.place.id).join()
-  assert.deepEqual(['', '유리온실', '봄에', '창가', '성동 커피', '성동', '없음', '성동 봄에 창가'].map(ids), ['1,2', '1', '1', '2', '2', '1,2', '', ''])
+test('버킷: 장소와 할 일을 한 목록에서 찾는다', () => {
+  const row = (id: string, name: string, body = '', title: string | null = null) => ({ place: { id, name, address: '서울 성동구', category: '카페', ends_on: null, visited_on: null }, notes: body ? [{ body, mine: true, personal: false }] : [], title }) as unknown as BucketRow
+  const todo = (id: string, title: string, who: boolean[], personal = false) => ({ id, title, personal, checks: who.map(mine => ({ mine, day: '2026-01-01' })) }) as Todo
+  const cats = [{ id: 'k', name: '봄에 가기', personal: false, hidden: false, places: ['1'], todos: ['3'] }]
+  const items = toItems([row('1', '유리 온실', '', '차 마시기'), row('2', '느린 커피', '창가 자리 최고')], [todo('3', '캠핑', [true, false]), todo('4', '장보기', [false]), todo('5', '혼자', [true], true)], cats, true, '2026-01-05')
+  assert.deepEqual(items.map(i => [i.name, i.spot, i.state, i.cats.length]), [['차 마시기', '유리 온실', 0, 1], ['느린 커피', '', 1, 0], ['캠핑', '', 2, 1], ['장보기', '', 3, 0], ['혼자', '', 2, 0]])
+  assert.deepEqual(itemSum(items), { all: 5, done: 2, turn: 1 }); assert.equal(todoFill(todo('6', 'x', [true]), false), 2)
+  const ids = (q: string) => search(items, q).map(r => r.id).join()
+  assert.deepEqual(['유리온실', '봄에', '창가', '성동 커피', '성동', '없음', '할일'].map(ids), ['1', '1,3', '2', '2', '1,2', '', '3,4,5'])
 })
 
 import { cells, goal, monthMarks, nextMonth, sidoOf, spread, stats } from '../lib/recent.ts'
@@ -125,4 +129,100 @@ test('통계와 스탬프', () => {
   assert.deepEqual(s.months, [['7월', 1], ['8월', 0], ['9월', 0], ['10월', 0], ['11월', 1], ['12월', 1]])
   assert.deepEqual([goal(0), goal(4), goal(5), sidoOf('서울특별시 성동구'), sidoOf('제주 제주시'), sidoOf('어딘가')], [1, 5, 10, '서울', '제주', ''])
   assert.deepEqual([spread([]).length, spread(list).length, spread([list[2]])[0].x], [0, 2, 50])
+})
+
+import { ago } from '../lib/dates.ts'
+import { need } from '../lib/territory.ts'
+test('지난 시간과 점령까지 남은 인증', () => {
+  const now = Date.parse('2026-12-28T12:00:00Z'), at = (m: number) => ago(new Date(now - m * 60_000).toISOString(), now)
+  assert.deepEqual([0, 5, 60, 1440 * 2, 1440 * 8].map(at), ['방금', '5분 전', '1시간 전', '2일 전', '12월 20일 (일)'])
+  assert.deepEqual([need(20, 20), need(25, 0), need(220, 50)], [1, 3, 18])
+})
+
+import { channel, instagram, ytUrl } from '../lib/channel.ts'
+test('인스타그램과 유튜브 채널 주소를 알아본다', () => {
+  assert.deepEqual(['', 'ourly.app', '@ourly', 'https://www.instagram.com/ourly/?hl=ko', 'instagram.com/reel/abc', 'a b', 'https://evil.com/x'].map(instagram), ['', 'ourly.app', 'ourly', 'ourly', null, null, null])
+  assert.deepEqual(['', '@ourly', '우리데이트', 'https://youtube.com/@ourly/videos', 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv', 'https://youtu.be/abcdefghijk', '@a"b<c'].map(channel), ['', '@ourly', '@우리데이트', '@ourly', 'UCabcdefghijklmnopqrstuv', null, null])
+  assert.equal(ytUrl('@우리'), 'https://www.youtube.com/@%EC%9A%B0%EB%A6%AC')
+})
+
+import { youtubeIds } from '../lib/youtube.ts'
+test('유튜브 링크 여러 개', () => {
+  assert.deepEqual([[''], ['youtu.be/abcdefghijk', '', 'https://youtube.com/watch?v=abcdefghijk', 'youtu.be/bbbbbbbbbbb'], ['youtu.be/abcdefghijk', 'evil.com']].map(youtubeIds), [[], ['abcdefghijk', 'bbbbbbbbbbb'], null])
+})
+
+import { filled, shade } from '../lib/recent.ts'
+test('우리 지도 채우기: 다녀온 곳을 지역으로 묶는다', () => {
+  const p = (address: string, visited_on: string | null = '2026-12-01') => ({ address, visited_on }) as never
+  const r = filled([p('서울특별시 성동구 1'), p('서울 성동구 2'), p('광주광역시 동구 1'), p('전남 여수시 1'), p('제주 제주시 1', null), p('')])
+  assert.deepEqual([Object.keys(r.areas), r.areas['서울'].n, r.areas['서울'].towns['성동구'].length, r.areas['전남광주'].n, r.lost], [['서울', '전남광주'], 2, 2, 2, 1])
+  assert.deepEqual([0, 1, 3, 6, 10].map(shade).length, new Set([0, 1, 3, 6, 10].map(shade)).size)
+})
+
+import { readFileSync } from 'node:fs'
+test('지도 자료: 시·도와 시·군·구가 모두 있다', () => {
+  const read = (f: string) => JSON.parse(readFileSync(new URL(`../public/${f}.json`, import.meta.url), 'utf8')) as { r: string; b: number[] }[]
+  const big = new Set(read('korea').map(s => s.r)), small = read('towns')
+  assert.equal(big.size, 16); assert.equal(new Set(small.map(s => s.r)).size, small.length); assert.ok(small.every(s => big.has(s.r.split(' ')[0]) && s.b.length === 4))
+  for (const r of ['서울 성동구', '경기 수원시', '인천 제물포구', '인천 검단구', '대구 군위군', '전남광주 북구', '경북 울릉군']) assert.ok(small.some(s => s.r === r), r)
+})
+
+import { FILL, hold, place, whole } from '../lib/crop.ts'
+test('사진 맞추기: 빈 곳 없이 채우고, 전체를 넣을 수 있다', () => {
+  const wide = { width: 1600, height: 900 }, near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`)
+  const f = place(wide, 900, 900, FILL); near(f.iw, 1600); near(f.ih, 900); near(f.left, -350); near(f.top, 0)
+  const far = place(wide, 900, 900, hold(wide, 900, 900, { s: 1, x: 9, y: 9 })); near(far.left, 0); near(far.top, 0)
+  near(whole(wide, 900, 900), 900 / 1600); const all = place(wide, 900, 900, hold(wide, 900, 900, { s: 0, x: 0, y: 0 })); near(all.iw, 900); near(all.left, 0); assert.ok(all.top > 0)
+  assert.equal(hold(wide, 900, 900, { s: 99, x: 0, y: 0 }).s, 5)
+})
+
+test('결혼한 날과 알림 시점, 지도 골라보기', () => {
+  const s = { since: null, people: [], events: [] }
+  assert.deepEqual(upcoming({ ...s, wed: '2024-05-01' }, '2026-04-28').map(e => [e.title, e.left]), [['결혼 2주년', 3]])
+  assert.deepEqual(upcoming({ ...s, wed: '2027-05-01' }, '2027-04-30').map(e => [e.title, e.left]), [['결혼식', 1]])
+  const load = (at?: number[]) => notes({ subs: [], quiet: false, days: { ...s, at, wed: '2024-05-01', courses: [], popups: [] } }, '2026-04-28')
+  assert.equal(load().length, 0); assert.equal(load([3, 0])[0].body, '3일 뒤: 결혼 2주년')
+  const p = (id: string, lat: number, o = {}) => ({ id, name: id, category: '카페', address: '', lat, lng: 127, saved: false, visited_on: null, is_public: true, ours: false, checked: false, closed: false, link: '', ends_on: null, ...o }) as unknown as Place
+  const l = [p('a', 37.5), p('b', 37.52, { visited_on: '2026-01-01' }), p('c', 37.6, { saved: true })], st = { a: [3.5, 1], b: [4.8, 2] } as Stars, at = { lat: 37.5, lng: 127 }, ids = (f: Partial<Filter>) => sift(l, { ...NO_FILTER, ...f }, st, at, meters).map(x => x.id).join('')
+  assert.deepEqual([ids({}), ids({ been: 'yes' }), ids({ been: 'no' }), ids({ been: 'saved' }), ids({ star: 4 }), ids({ km: 3 }), ids({ sort: 'star' })], ['abc', 'b', 'ac', 'c', 'b', 'ab', 'bac'])
+})
+import { NO_FILTER, sift, type Filter, type Stars } from '../lib/place.ts'
+import { notes } from '../lib/alerts.ts'
+
+test('버킷을 둘이 각각 몇 개 채웠는지', () => {
+  const t = (id: string, checks: boolean[], personal = false): Todo => ({ id, title: id, personal, checks: checks.map(mine => ({ mine, day: '2026-01-01' })) })
+  assert.deepEqual(eachSum(toItems([], [t('1', []), t('2', [true]), t('3', [true, false]), t('4', [false]), t('5', [true], true)], [], true, '2026-01-02')), { all: 4, mine: 2, other: 2, solo: 1 })
+})
+import { eachSum } from '../lib/bucket.ts'
+
+test('기록 내려받기: 묶은 파일이 열리고, 글에 적은 코드는 글자로만 남는다', async () => {
+  const b = zip([{ name: '내 기록.html', data: new TextEncoder().encode('안녕') }, { name: 'photos/a.jpg', data: new Uint8Array([1, 2, 3]) }]); writeFileSync('/tmp/t.zip', Buffer.from(await b.arrayBuffer()))
+  assert.equal(execSync(`python3 -c "import zipfile;z=zipfile.ZipFile('/tmp/t.zip');print(z.testzip(),z.namelist(),z.read('내 기록.html').decode())"`).toString().trim(), "None ['내 기록.html', 'photos/a.jpg'] 안녕")
+  const html = page({ at: '2026-12-29T00:00:00Z', me: { nickname: '<b>나', birthday: null, bio: '' }, couple: null, posts: [{ day: '2026-12-20', body: '<script>alert(1)</script>', photos: ['x'], videos: ['"><img'], tags: [], open: false, place: "'온실'" }], visits: [], saves: [], reviews: [], notes: [], todos: [], days: [], courses: [] }, { x: 'photos/a.jpg' })
+  assert.ok(!/<script|<b>나|youtu.be\/">/.test(html)); assert.ok(html.includes('photos/a.jpg'))
+  assert.equal(clean('GET https://x.kr/a?token=abc /invite/SECRET me@x.kr 00000000-0000-4000-8000-000000000001'), 'GET https://x.kr/a /invite/* * *')
+})
+test('버킷 목표 날짜', () => {
+  assert.deepEqual([left({ day: '2026-12-31' }, '2026-12-29'), left({ day: '2026-12-29' }, '2026-12-29'), left({ day: '2026-12-27' }, '2026-12-29')], ['D-2', '오늘', '2일 지남'])
+  const g = [{ id: '1', title: '캠핑', day: '2026-12-30', done: false }, { id: '2', title: '끝', day: '2026-12-30', done: true }]
+  assert.deepEqual(upcoming({ since: null, people: [], events: [], goals: g }, '2026-12-29').map(e => [e.bucket, e.title, e.left]), [['1', "버킷 '캠핑'", 1]])
+})
+import { execSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { left } from '../lib/bucket.ts'
+import { clean } from '../lib/clean.ts'
+import { page } from '../lib/export.ts'
+import { zip } from '../lib/zip.ts'
+import { clock, reminds } from '../lib/plan.ts'
+import { line as said, notes as phone } from '../lib/alerts.ts'
+import { googleLink as toGoogle, monthMarks as marksOf } from '../lib/recent.ts'
+test('데이트 일정', () => {
+  assert.deepEqual(['00:05', '09:30', '12:00', '19:05'].map(clock), ['오전 12:05', '오전 9:30', '오후 12:00', '오후 7:05'])
+  assert.ok(reminds('').some(r => r.n === 0) && !reminds('').some(r => r.n === 60)); assert.ok(reminds('10:00').some(r => r.n === 60) && !reminds('10:00').some(r => r.n === 0))
+  const p = (id: string, day: string, at: string | null) => ({ id, title: id, day, at, memo: '', remind: [], open_after: null, mine: true, who: null, place: null }), plans = [p('밤', '2027-01-02', '20:00'), p('낮', '2027-01-02', '12:00'), p('지남', '2026-12-01', null)]
+  assert.deepEqual(upcoming({ since: null, people: [], events: [], plans }, '2026-12-30').map(e => [e.plan, e.left, e.at]), [['낮', 3, '12:00'], ['밤', 3, '20:00']])
+  assert.deepEqual(marksOf({ since: null, people: [], events: [], courses: [], visits: [], plans }, '2027-01')['2027-01-02'].map(m => m.kind), ['plan', 'plan'])
+  assert.ok(decodeURIComponent(toGoogle('밤', '2027-01-31', '23:00')).includes('dates=20270131T230000/20270201T010000')); assert.ok(toGoogle('날', '2027-01-31').includes('20270131%2F20270201'))
+  const a = { kind: 'plan', at: '', who: null, n: 60, ref: 'x', title: '성수 · 오후 7:30', fresh: true }
+  assert.deepEqual(said(a), ['1시간 뒤: 성수 · 오후 7:30', '/calendar?plan=x']); assert.deepEqual(phone({ subs: [], quiet: true, list: [a] }, '2026-12-30'), [{ body: '새 소식이 있어요', url: '/alerts' }])
 })

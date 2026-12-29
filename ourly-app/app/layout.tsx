@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { SITE_URL } from '@/lib/env'
 import { DragScroll } from '@/components/DragScroll'
 import { ErrorLog } from '@/components/ErrorLog'
+import { Guide } from '@/components/Guide'
 import { Kinds } from '@/components/Kinds'
 import { loadKinds } from '@/lib/kinds-server'
 import { TabBar } from '@/components/TabBar'
@@ -25,7 +26,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" />
       </head>
-      <body><Kinds list={kinds}>{children}<TabBar /></Kinds><DragScroll /><Tone /><ErrorLog /></body>
+      <body><Kinds list={kinds}>{children}<TabBar /></Kinds><Guide /><DragScroll /><Tone /><ErrorLog /></body>
     </html>
   )
 }

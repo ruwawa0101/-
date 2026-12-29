@@ -14,6 +14,7 @@ import { parseCharacter } from '@/lib/characters'
 import { loadUs } from '@/lib/couple'
 import { dayCount, daysBetween, korean, today, upcoming } from '@/lib/dates'
 import type { Place } from '@/lib/place'
+import { clock, ourPlans } from '@/lib/plan'
 import { signPhotos, small, withThumbs, type Post } from '@/lib/feed'
 import { area, sidoNames, sidoOf } from '@/lib/recent'
 
@@ -24,13 +25,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const q = await searchParams, { db, me, partner, couple, way } = await loadUs()
   const cats = await loadKinds(), now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
-  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past, goals] = await Promise.all([
+  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past, goals, dates] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [] },
     db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now),
     db.rpc('our_bucket'), db.rpc('our_places'),
     couple ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null },
     db.from('places').select(pick).eq('is_public', true).eq('status', 'open').gte('ends_on', now).order('ends_on').limit(4),
-    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory'), db.rpc('our_goals')])
+    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory'), db.rpc('our_goals'), ourPlans(db)])
   const fresh = (news.data as { fresh: number } | null)?.fresh ?? 0
   const shots = (feed.data ?? []) as Post[], old = past.data as { kind: 'year' | 'day' | 'month'; n: number; day: string; posts: Post[] } | null
   const ours = (mine.data ?? []) as Place[], been = ours.filter(p => p.visited_on), seen = new Set(ours.map(p => p.id))
@@ -42,7 +43,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
   const items = toItems((bucket.data ?? []) as BucketRow[], (todos.data ?? []) as Todo[], [], !!on, now), sum = itemSum(items), each = eachSum(items)
-  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [] }, now)[0]
+  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [], plans: dates }, now)[0]
   const wed = on ? couple.wed : null, wedLine = wed ? wed > now ? `결혼식 D-${daysBetween(now, wed)}` : `결혼 ${dayCount(wed, now).toLocaleString('ko')}일째` : ''
   const memory: Past | null = old && { title: old.kind === 'year' ? `${old.n}년 전 오늘` : old.kind === 'day' ? '100일 전 오늘' : '한 달 전 오늘', day: old.day, more: [...new Set(old.posts.flatMap(p => p.place?.name ?? []))].join(', '), shots: old.posts.map(p => ({ id: p.id, url: p.photos.length ? small(urls, p.photos[0]) ?? '' : `https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg` })) }
   const bigWed = !!wed && wed <= now && couple?.main_day === 'wed', sinceLine = bigWed && couple?.since ? `만난 지 ${dayCount(couple.since, now).toLocaleString('ko')}일` : ''
@@ -72,7 +73,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         <section className="stack"><div className="row sp"><h2>OUR FEED</h2><Link className="more" href="/feed">전체 보기 ›</Link></div>
           {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? small(urls, p.photos[0]) && <img src={small(urls, p.photos[0])} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
         {memory && <Memory m={memory} today={now} />}
-        <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : next?.bucket ? `/bucket?id=${next.bucket}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
+        <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : next?.bucket ? `/bucket?id=${next.bucket}` : next?.plan ? `/calendar?plan=${next.plan}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}${next.at ? ` ${clock(next.at)}` : ''}` : '데이트 일정을 잡아보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
         <section className="stack"><div className="row sp"><h2>오늘 이런 데이트 어때요?</h2><Link className="more" href="/pick">랜덤 뽑기 ›</Link></div>
           {ideas.length ? <div className="ideas">{ideas.map(p => { const left = p.ends_on ? daysBetween(now, p.ends_on) : -1; const k = findKind(cats, p.category); return <Link key={p.id} href={`/map?id=${p.id}`}><span style={tone(k.color)}><CatIcon icon={k.icon} size={44} /><i>{p.ends_on ? left ? `${left}일 남음` : '오늘까지' : k.label}</i></span><b>{p.name}</b><span className="s">{area(p)}</span></Link> })}</div>
             : <p className="s">새로운 장소를 준비하고 있어요. 지도에서 직접 추가할 수도 있어요.</p>}</section>

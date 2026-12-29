@@ -1,5 +1,6 @@
 import { addDays, daysBetween, nextYearly } from './dates.ts'
 import type { Category, Place } from './place.ts'
+import type { Plan } from './plan.ts'
 
 /** 그림 지도에 놓을 자리(%). 가장 많이 모인 동네를 골라 겹치지 않게 놓는다. */
 export function spread(places: Place[], max = 7) {
@@ -51,15 +52,16 @@ export function stats(places: Place[], courses: { done_on: string | null }[], to
   return { days: days.size, been: been.length, month: months[5][1], courses: courses.length, kinds: count<Category>(been.map(p => p.category)), months, town: count(been.map(area).filter(Boolean))[0] ?? null }
 }
 
-export type Mark = { title: string; kind: 'day' | 'course' | 'visit'; id?: string }
+export type Mark = { title: string; kind: 'plan' | 'day' | 'course' | 'visit'; id?: string; plan?: Plan }
 type Source = {
   since: string | null; wed?: string | null; people: { nickname: string; birthday: string | null }[]; events: { id: string; title: string; on_date: string; yearly: boolean }[]
-  courses: { title: string; on_date: string | null; done_on: string | null }[]; visits: { name: string; visited_on: string }[]
+  courses: { title: string; on_date: string | null; done_on: string | null }[]; visits: { name: string; visited_on: string }[]; plans?: Plan[]
 }
 /** 한 달 달력에 표시할 일. ym은 'YYYY-MM' */
-export function monthMarks({ since, wed, people, events, courses, visits }: Source, ym: string) {
+export function monthMarks({ since, wed, people, events, courses, visits, plans = [] }: Source, ym: string) {
   const out: Record<string, Mark[]> = {}, first = `${ym}-01`
   const put = (d: string, m: Mark) => { if (d.startsWith(ym)) (out[d] ??= []).push(m) }
+  for (const p of plans) put(p.day, { title: p.title, kind: 'plan', plan: p })
   if (since) {
     const y = nextYearly(since, first)
     if (y > since) put(y, { title: `${+y.slice(0, 4) - +since.slice(0, 4)}주년`, kind: 'day' })
@@ -79,5 +81,7 @@ export const cells = (ym: string) => {
   const first = `${ym}-01`, size = daysBetween(first, `${nextMonth(ym, 1)}-01`)
   return [...Array(new Date(first + 'T00:00:00Z').getUTCDay()).fill(''), ...Array.from({ length: size }, (_, i) => addDays(first, i))] as string[]
 }
-export const googleLink = (title: string, d: string) =>
-  `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: title, dates: `${d.replaceAll('-', '')}/${addDays(d, 1).replaceAll('-', '')}` })}`
+/** 구글 캘린더에 넣을 시각. 끝나는 때는 두 시간 뒤로 잡는다. */
+const stamp = (d: string, at: string, more = 0) => new Date(Date.parse(`${d}T${at}:00Z`) + more * 3600e3).toISOString().slice(0, 19).replace(/[-:]/g, '')
+export const googleLink = (title: string, d: string, at?: string | null) =>
+  `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: title, ...(at ? { dates: `${stamp(d, at)}/${stamp(d, at, 2)}`, ctz: 'Asia/Seoul' } : { dates: `${d.replaceAll('-', '')}/${addDays(d, 1).replaceAll('-', '')}` }) })}`

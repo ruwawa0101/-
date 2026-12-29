@@ -4,14 +4,16 @@ import { Top } from '@/components/Top'
 import { loadUs } from '@/lib/couple'
 import { today, upcoming } from '@/lib/dates'
 import type { Place } from '@/lib/place'
+import { ourPlans } from '@/lib/plan'
 
 export const metadata: Metadata = { title: '캘린더' }
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
+const isId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/.test(s)
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ add?: string; plan?: string; place?: string }> }) {
   const q = await searchParams, { db, me, partner, couple } = await loadUs('/calendar')
   const on = couple?.status === 'active' && partner
-  const [events, courses, places, goals] = await Promise.all([
+  const [events, courses, places, goals, dates, spot] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [], error: null },
-    db.from('courses').select('id, title, on_date, done_on'), db.rpc('our_places'), db.rpc('our_goals')])
+    db.from('courses').select('id, title, on_date, done_on'), db.rpc('our_places'), db.rpc('our_goals'), ourPlans(db), isId(q.place) ? db.from('places').select('id, name').eq('id', q.place).maybeSingle() : { data: null }])
   if (events.error || courses.error || places.error) throw new Error('calendar')
   const visits = (places.data as Place[]).flatMap(p => p.visited_on ? [{ name: p.name, visited_on: p.visited_on }] : [])
   const now = today(), people = on ? [me, partner] : [me], since = couple?.since ?? null, wed = on ? couple.wed ?? null : null
@@ -19,7 +21,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <main>
       <Top title={on ? '우리 캘린더' : '내 캘린더'} />
-      <Calendar today={now} adding={q.add === '1'} next={upcoming({ since, wed, people, events: events.data ?? [], courses: plans, goals: goals.data ?? [] }, now)} linked={!!on} main={couple?.main_day ?? 'since'} source={{ since, wed, people, events: events.data ?? [], courses: courses.data ?? [], visits }} />
+      <Calendar today={now} adding={q.add === '1' || !!spot.data} focus={dates.find(p => p.id === q.plan)?.day} at={spot.data} ours={(places.data as Place[]).filter(p => !p.closed).map(p => ({ id: p.id, name: p.name }))} next={upcoming({ since, wed, people, events: events.data ?? [], courses: plans, goals: goals.data ?? [], plans: dates }, now)} linked={!!on} main={couple?.main_day ?? 'since'} source={{ since, wed, people, events: events.data ?? [], courses: courses.data ?? [], visits, plans: dates }} />
     </main>
   )
 }

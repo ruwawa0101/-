@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import type { View } from '@/lib/crop'
 import { move } from '@/lib/course'
+import { addDays, daysBetween, korean } from '@/lib/dates'
+import { LATER } from '@/lib/plan'
 import { homeOkBy } from '@/lib/home'
 import { errorText } from '@/lib/errors'
 import { MAX_PHOTOS, shrink, thumb, withThumbs, type Post } from '@/lib/feed'
@@ -14,11 +16,11 @@ import { YouTubePreview } from './YouTubePreview'
 /** src는 자르기 전 사진. 다시 맞출 때 쓴다. */
 type Pic = { url: string; path?: string; blob?: Blob; src?: Blob; view?: View }
 type Spot = { id: string; name: string }
-type Props = { uid: string; now?: Post; urls: Record<string, string>; ours: Place[]; at: Spot | null; text?: string; linked: boolean; today: string; onClose: () => void; onSaved: (text: string) => void }
-export function PostForm({ uid, now, urls, ours, at, text = '', linked, today, onClose, onSaved }: Props) {
+type Props = { uid: string; now?: Post; urls: Record<string, string>; ours: Place[]; at: Spot | null; text?: string; first?: { day: string; after: number | null }; ask?: boolean; linked: boolean; today: string; onClose: () => void; onSaved: (text: string) => void }
+export function PostForm({ uid, now, urls, ours, at, text = '', first, ask = false, linked, today, onClose, onSaved }: Props) {
   const db = useMemo(() => createClient(), []), file = useRef<HTMLInputElement>(null)
-  const [pics, setPics] = useState<Pic[]>(now?.photos.map(path => ({ path, url: urls[path] ?? '' })) ?? []), [body, setBody] = useState(now?.body ?? text), [day, setDay] = useState(now?.day ?? today)
-  const [spot, setSpot] = useState<Spot | null>(now ? now.place : at), [q, setQ] = useState(''), [found, setFound] = useState<Place[]>([]), [open, setOpen] = useState<'us' | 'fans' | 'all'>(!now?.is_public ? 'us' : now.fans ? 'fans' : 'all'), [tags, setTags] = useState(now?.tags.map(t => `#${t}`).join(' ') ?? '')
+  const [pics, setPics] = useState<Pic[]>(now?.photos.map(path => ({ path, url: urls[path] ?? '' })) ?? []), [body, setBody] = useState(now?.body ?? text), [day, setDay] = useState(now?.day ?? first?.day ?? today)
+  const [spot, setSpot] = useState<Spot | null>(now ? now.place : at), [q, setQ] = useState(''), [found, setFound] = useState<Place[]>([]), [open, setOpen] = useState<'us' | 'fans' | 'all'>(now ? !now.is_public && !now.open_on ? 'us' : now.fans ? 'fans' : 'all' : typeof first?.after === 'number' ? 'all' : 'us'), [tags, setTags] = useState(now?.tags.map(t => `#${t}`).join(' ') ?? '')
   const [crop, setCrop] = useState<Pic | null>(null), [sort, setSort] = useState(false), [busy, setBusy] = useState(''), [err, setErr] = useState('')
   const [tubes, setTubes] = useState(now?.videos.length ? now.videos.map(v => `https://youtu.be/${v}`) : ['']), [addr, setAddr] = useState(now?.address ?? ''), [want, setWant] = useState(''), [hits, setHits] = useState<string[]>([])
   // 주소를 적으면 가게 주소에서 찾아 정확한 표기를 골라 쓸 수 있게 한다.
@@ -62,13 +64,15 @@ export function PostForm({ uid, now, urls, ours, at, text = '', linked, today, o
         try { const t = await box.upload(thumb(path), await shrink(p.blob!, 480), { contentType: 'image/jpeg', cacheControl: '31536000' }); if (!t.error) sent.push(thumb(path)) } catch { /* 위와 같다 */ }
       }
       setBusy('저장 중…')
-      const { data, error } = await db.rpc('save_post', { body, photos, day, open: open !== 'us', fans: open === 'fans', tags: tagList, sponsored: ad, place: spot?.id ?? null, post: now?.id ?? null, videos, address: spot ? '' : addr })
+      const { data, error } = await db.rpc('save_post', { body, photos, day, open: open !== 'us', fans: open === 'fans', tags: tagList, sponsored: ad, ...(later ? { open_on: opens } : {}), place: spot?.id ?? null, post: now?.id ?? null, videos, address: spot ? '' : addr })
       if (error) throw new Error(errorText(error))
       const gone = now?.photos.filter(p => !photos.includes(p)) ?? []
       if (gone.length) await box.remove(withThumbs(gone))
-      onSaved(data === 'waiting' ? open === 'fans' ? '올렸어요. 대표자가 승인하면 팔로워에게 보여요.' : '올렸어요. 대표자가 승인하면 모두에게 보여요.' : now ? '글을 고쳤어요.' : spot ? `피드에 올렸어요. ${spot.name}도 지도에 저장했어요.` : '피드에 올렸어요.')
+      onSaved(data === 'later' ? `올렸어요. ${korean(opens)}에 저절로 공개돼요. 그 전에는 ${linked ? '우리만' : '나만'} 볼 수 있어요.` : data === 'waiting' ? open === 'fans' ? '올렸어요. 대표자가 승인하면 팔로워에게 보여요.' : '올렸어요. 대표자가 승인하면 모두에게 보여요.' : now ? '글을 고쳤어요.' : spot ? `피드에 올렸어요. ${spot.name}도 지도에 저장했어요.` : '피드에 올렸어요.')
     } catch (e) { if (sent.length) await box.remove(sent); setErr((e as Error).message); setBusy('') }
   }
+  // 데이트한 날부터 며칠 뒤에 공개할지. 이미 공개한 글에는 묻지 않는다.
+  const gap = now?.open_on ? daysBetween(now.day, now.open_on) : first?.after ?? 0, [wait, setWait] = useState<number>(LATER.some(([n]) => n === gap) ? gap : 7), day2 = day || today, opens = addDays(day2, wait), later = !now?.is_public && open !== 'us' && wait > 0 && opens > today
   const [ad, setAd] = useState(now?.ad ?? false)
   const shift = (i: number, by: number) => setPics(move(pics, i, i + by))
   const mine = ours.filter(p => p.visited_on).slice(0, 8)
@@ -99,6 +103,8 @@ export function PostForm({ uid, now, urls, ours, at, text = '', linked, today, o
           <p className="s">장소나 주소를 넣고 공개하면, 지도에서 그 장소나 주소를 찾는 사람에게 후기처럼 보여요. 집 주소는 적지 마세요.</p></div>}
       <fieldset className="who2 w3"><legend>누가 볼 수 있나요?</legend>{([['us', linked ? '우리만' : '나만'], ['fans', '팔로워만'], ['all', '모두에게']] as const).map(([k, n]) => <label key={k}><input type="radio" name="open" checked={open === k} onChange={() => setOpen(k)} />{n}</label>)}</fieldset>
       {open !== 'us' && <p className="s">{open === 'fans' ? '팔로우한 회원만 볼 수 있어요. 누구나 팔로우할 수 있으니 완전히 숨겨지는 것은 아니에요.' : '로그인한 회원 모두가 볼 수 있어요. 데이트한 날은 달까지만 보여요.'} 집이나 회사, 연락처가 보이지 않는지 확인하고, 다른 사람 얼굴은 허락을 받고 올려주세요.</p>}
+      {open !== 'us' && !now?.is_public && <div className="stack" style={{ gap: 8 }}><b>언제 공개할까요?</b><div className="row" role="group" aria-label="공개 시점">{LATER.map(([n, t]) => <button key={n} type="button" aria-pressed={wait === n} onClick={() => setWait(n)}>{t}</button>)}</div>
+        <p className="s">{!wait ? '올리면 바로 보여요. 지금 있는 곳이 알려질까 걱정되면 며칠 뒤로 미뤄보세요.' : later ? `데이트한 날부터 세요. ${korean(opens)} 오전 10시에 저절로 공개되고, 그 전에는 ${linked ? '우리만' : '나만'} 볼 수 있어요.${ask ? ' 그날 대표자에게 공개해도 되는지 물어봐요.' : ''}` : '데이트한 날부터 벌써 그만큼 지나서, 올리면 바로 공개돼요.'}</p></div>}
       <label className="check"><input type="checkbox" checked={ad} onChange={e => setAd(e.target.checked)} />대가를 받은 글이에요</label>{ad && <p className="s">글에 &lsquo;광고&rsquo; 표시가 붙어요. 돈, 제품, 초대권을 받았거나 할인을 받고 쓴 글이면 꼭 켜주세요.</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row"><button className="go" disabled={!!busy}>{busy || (now ? '저장' : '올리기')}</button><button type="button" disabled={!!busy} onClick={onClose}>취소</button></div>
