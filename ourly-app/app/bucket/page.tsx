@@ -1,19 +1,18 @@
 import type { Metadata } from 'next'
-import { BucketView } from '@/components/BucketView'
-import type { BucketRow, Category } from '@/lib/bucket'
+import { BucketView, type BucketTab } from '@/components/BucketView'
+import type { BucketRow, Category, Todo } from '@/lib/bucket'
 import { loadUs } from '@/lib/couple'
 import { today } from '@/lib/dates'
 
 export const metadata: Metadata = { title: '버킷리스트' }
-export default async function Bucket() {
-  const { db, me, couple, partner } = await loadUs('/bucket')
-  const on = couple?.status === 'active' && !!partner
-  const [{ data, error }, cats] = await Promise.all([db.rpc('our_bucket'), db.rpc('our_bucket_categories')])
-  if (error || cats.error) throw new Error('bucket')
+export default async function Bucket({ searchParams }: { searchParams: Promise<{ tab?: string; id?: string }> }) {
+  const { tab, id } = await searchParams, { db, me, couple, partner } = await loadUs('/bucket'), on = couple?.status === 'active' && !!partner
+  const [rows, cats, todos] = await Promise.all([db.rpc('our_bucket'), db.rpc('our_bucket_categories'), db.rpc('our_todos')])
+  if (rows.error || cats.error || todos.error) throw new Error('bucket')
   return (
     <main>
-      <div className="row sp"><h1>{on ? '우리' : '내'} 버킷리스트</h1></div>
-      <BucketView rows={data as BucketRow[]} cats={cats.data as Category[]} us={{ me, partner: on ? partner : null }} today={today()} />
+      <h1>{on ? '우리' : '내'} 버킷리스트</h1>
+      <BucketView rows={rows.data as BucketRow[]} todos={todos.data as Todo[]} cats={cats.data as Category[]} us={{ me, partner: on ? partner : null }} today={today()} first={(['place', 'todo', 'add'].includes(tab ?? '') ? tab : 'all') as BucketTab} open={typeof id === 'string' ? id : ''} />
     </main>
   )
 }

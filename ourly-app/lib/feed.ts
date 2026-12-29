@@ -4,7 +4,7 @@ import type { Category } from './place'
 
 export type Post = {
   id: string; author: string; mine: boolean; ours: boolean; nickname: string; character_key: string; body: string; photos: string[]; videos: string[]; address: string; team: (Omit<Team, 'shown'>) | null; day: string; is_public: boolean; waiting: boolean; hidden: boolean
-  created_at: string; place: { id: string; name: string; category: Category; address: string } | null; likes: number; liked: boolean; comments: number
+  created_at: string; place: { id: string; name: string; category: Category; address: string } | null; likes: number; liked: boolean; comments: number; kept: boolean; tier: number; fans: boolean; tags: string[]; picked: boolean; can_pick: boolean
 }
 export type Review = { id: string; mine: boolean; ours: boolean; nickname: string; character_key: string; stars: number; body: string; visited_on: string; nth: number; waiting: boolean; down: boolean; hidden: boolean }
 export type Reviews = { average: number | null; teams: number; ours: number; list: Review[] }

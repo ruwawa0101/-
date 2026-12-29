@@ -47,6 +47,9 @@ export function upcoming({ since, people, events, courses = [] }: Source, from: 
 export const korean = (d: string) =>
   `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${'일월화수목금토'[new Date(num(d)).getUTCDay()]})`
 
+/** 남의 기록에는 달까지만 보인다. */
+export const monthOf = (d: string) => `${+d.slice(0, 4)}년 ${+d.slice(5, 7)}월`
+
 /** 방금, 5분 전, 3시간 전, 2일 전. 일주일이 넘으면 날짜로. */
 export function ago(at: string, now = Date.now()) {
   const m = Math.floor((now - Date.parse(at)) / 60_000)

@@ -5,7 +5,8 @@ import { MapTabs } from '@/components/MapTabs'
 import { MapView } from '@/components/MapView'
 import { loadUs } from '@/lib/couple'
 import { today } from '@/lib/dates'
-import { isCategory, type Place } from '@/lib/place'
+import { loadKinds } from '@/lib/kinds-server'
+import type { Place } from '@/lib/place'
 
 export const metadata: Metadata = { title: '지도' }
 export default async function MapPage({ searchParams }: { searchParams: Promise<{ id?: string; kind?: string; add?: string; find?: string; q?: string }> }) {
@@ -33,7 +34,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           {rep && <ActionForm action={answerPublish} label="승인"><input type="hidden" name="id" value={a.id} /><input type="hidden" name="agree" value="yes" /></ActionForm>}
           <ActionForm action={answerPublish} label={rep ? '거절' : '요청 취소'} primary={false}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="agree" value="no" /></ActionForm>
         </div></section>)}
-      <MapView key={`${id}${q.kind}${q.q}`} word={typeof q.q === 'string' ? q.q.slice(0, 60) : ''} first={first} kindAt={typeof q.kind === 'string' && isCategory(q.kind) ? q.kind : ''} addAt={q.add === '1'} findAt={q.find === '1'} us={{ me, partner: on ? partner : null }} linked={on} rep={!!rep} located={located} today={today()} />
+      <MapView key={`${id}${q.kind}${q.q}`} word={typeof q.q === 'string' ? q.q.slice(0, 60) : ''} first={first} kindAt={typeof q.kind === 'string' && (await loadKinds()).some(k => k.key === q.kind && k.shown) ? q.kind : ''} addAt={q.add === '1'} findAt={q.find === '1'} us={{ me, partner: on ? partner : null }} linked={on} rep={!!rep} located={located} today={today()} />
     </main>
   )
 }

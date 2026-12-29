@@ -1,7 +1,5 @@
-export const CATEGORIES = ['음식', '카페', '놀거리', '숙소', '전시', '산책', '팝업'] as const
-export type Category = (typeof CATEGORIES)[number]
-export const isCategory = (s: string): s is Category => (CATEGORIES as readonly string[]).includes(s)
-export const COLORS: Record<Category, string> = { 음식: '#f07a68', 카페: '#a9714b', 놀거리: '#2fb5a0', 숙소: '#4b8fe0', 전시: '#9b7fd6', 산책: '#74b04c', 팝업: '#e0a020' }
+/** 카테고리의 열쇠. 이름과 색은 lib/kinds에서 찾는다. */
+export type Category = string
 
 export type Place = {
   id: string; name: string; category: Category; address: string; lat: number; lng: number; link: string

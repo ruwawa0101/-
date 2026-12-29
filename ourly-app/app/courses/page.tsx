@@ -7,7 +7,7 @@ import { today } from '@/lib/dates'
 import type { Place } from '@/lib/place'
 
 export const metadata: Metadata = { title: '코스' }
-export default async function Courses({ searchParams }: { searchParams: Promise<{ id?: string; add?: string; new?: string }> }) {
+export default async function Courses({ searchParams }: { searchParams: Promise<{ id?: string; add?: string; new?: string; pub?: string }> }) {
   const q = await searchParams, add = /^[0-9a-f-]{36}$/.test(String(q.add)) ? String(q.add) : ''
   const { db, couple, partner } = await loadUs(add ? `/courses?add=${add}` : '/courses')
   const { data, error } = await db.rpc('our_courses')
@@ -19,7 +19,7 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
     <main>
       <div className="row sp"><h1>지도</h1></div>
       <MapTabs at="courses" />
-      <CourseView fresh={q.new === '1'} courses={data as Course[]} open={typeof q.id === 'string' ? q.id : ''} adding={adding} linked={couple?.status === 'active' && !!partner} today={today()} />
+      <CourseView fresh={q.new === '1'} courses={data as Course[]} pub={/^[0-9a-f-]{36}$/.test(String(q.pub)) ? String(q.pub) : ''} open={typeof q.id === 'string' ? q.id : ''} adding={adding} linked={couple?.status === 'active' && !!partner} today={today()} />
     </main>
   )
 }
