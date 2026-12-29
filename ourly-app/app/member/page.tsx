@@ -23,7 +23,7 @@ export default async function MemberPage({ searchParams }: { searchParams: Promi
   const { db, me } = await loadUs('/feed'), { data } = await db.rpc('member', { who: id }), m = data as Member | null
   if (!m) return <main><Top title="회원 프로필" back={back} /><p className="s">지금은 볼 수 없는 회원이에요.</p></main>
   const v = m.team ?? { ...m, name: m.nickname } // 우리 이름으로 활동하면 우리 프로필을 보여준다
-  const urls = await signPhotos(db, [v.avatar, v.cover].filter(p => p !== null))
+  const urls = await signPhotos(db, [v.avatar, v.cover].filter(p => p !== null), me.id)
   return (
     <main>
       <Top title={m.mine ? '다른 회원에게 보이는 화면' : '회원 프로필'} back={m.mine && from !== 'territory' ? '/feed' : back} />

@@ -13,7 +13,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const [mine, team, perks] = await Promise.all([db.from('profiles').select('avatar, cover, bio, frame, theme, flag, look_hidden, ig, yt').eq('id', me.id).maybeSingle(), ours ? db.from('couples').select(TEAM_COLS).eq('id', couple.id).maybeSingle() : { data: null, error: null }, db.rpc('my_perks')])
   if (mine.error || !mine.data || team.error || (ours && !team.data)) throw new Error('profile')
   const own = mine.data as Look & Links & { look_hidden: boolean }, t = team.data as Team | null, look = t ? { ...t, flag: 0 } : own
-  const urls = await signPhotos(db, [look.avatar, look.cover].filter(p => p !== null))
+  const urls = await signPhotos(db, [look.avatar, look.cover].filter(p => p !== null), me.id)
   return (
     <main>
       <Top title="프로필 꾸미기" back={ours ? '/feed' : '/settings'} />

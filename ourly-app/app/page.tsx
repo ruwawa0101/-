@@ -13,7 +13,7 @@ import { parseCharacter } from '@/lib/characters'
 import { loadUs } from '@/lib/couple'
 import { dayCount, daysBetween, korean, today, upcoming } from '@/lib/dates'
 import type { Place } from '@/lib/place'
-import { signPhotos, type Post } from '@/lib/feed'
+import { signPhotos, small, withThumbs, type Post } from '@/lib/feed'
 import { area, sidoNames, sidoOf } from '@/lib/recent'
 
 const Line = ({ d, dash }: { d: string; dash?: boolean }) => <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--red)" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash ? '2.5 2.5' : undefined} aria-hidden="true"><path d={d} /></svg>
@@ -37,7 +37,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const towns = ours.map(p => sidoOf(p.address)).filter(Boolean), town = [...new Set(towns)].sort((a, b) => towns.filter(t => t === b).length - towns.filter(t => t === a).length)[0] ?? '서울'
   const h = createHash('md5').update(now + me.id).digest('hex'), start = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`
   const near = () => db.from('places').select(pick).eq('is_public', true).eq('status', 'open').is('ends_on', null).in('sido', sidoNames(town)).order('id').limit(12)
-  const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, shots.flatMap(p => p.photos.slice(0, 1)))])
+  const [after, before, urls] = await Promise.all([near().gte('id', start), near().lt('id', start), signPhotos(db, withThumbs(shots.flatMap(p => p.photos.slice(0, 1))), me.id)])
   const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
   const sum = itemSum(toItems((bucket.data ?? []) as BucketRow[], (todos.data ?? []) as Todo[], [], !!on, now))
@@ -66,7 +66,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <Link className="mapcard" href="/map"><MiniMap places={ours} /><span>주변 데이트 장소 보기 ›</span></Link>
           <p className="s">{ours.length ? `${on ? '우리' : '내'} 장소 ${ours.length}곳 중 ${been.length}곳에 다녀왔어요` : '가고 싶은 곳을 저장하면 여기에 모여요'}</p></section>
         <section className="stack"><div className="row sp"><h2>OUR FEED</h2><Link className="more" href="/feed">전체 보기 ›</Link></div>
-          {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
+          {shots.length ? <div className="shots">{shots.map(p => <Link key={p.id} href={`/feed?id=${p.id}`} aria-label={`${korean(p.day)} 사진 보기`}>{p.photos.length ? small(urls, p.photos[0]) && <img src={small(urls, p.photos[0])} alt="" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" />}</Link>)}</div> : <Link className="first" href="/feed?new=1">첫 데이트 사진 올리기</Link>}</section>
         <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : '/calendar'}><Line d={CAL} /><span><span className="s">다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}` : '생일과 기념일을 등록해보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
         <section className="stack"><div className="row sp"><h2>오늘 이런 데이트 어때요?</h2><Link className="more" href="/pick">랜덤 뽑기 ›</Link></div>
           {ideas.length ? <div className="ideas">{ideas.map(p => { const left = p.ends_on ? daysBetween(now, p.ends_on) : -1; const k = findKind(cats, p.category); return <Link key={p.id} href={`/map?id=${p.id}`}><span style={tone(k.color)}><CatIcon icon={k.icon} size={44} /><i>{p.ends_on ? left ? `${left}일 남음` : '오늘까지' : k.label}</i></span><b>{p.name}</b><span className="s">{area(p)}</span></Link> })}</div>
