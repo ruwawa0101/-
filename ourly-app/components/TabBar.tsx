@@ -1,7 +1,7 @@
 'use client'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 const PIN = 'M12 21c-5-6-7-8.500-7-12a7 7 0 0 1 14 0c0 3.500-2 6-7 12ZM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z', HEART = 'M12 20.500C5.500 15.500 3 12.300 3 8.700 3 6 5 4 7.500 4 9.400 4 11 5 12 6.800 13 5 14.600 4 16.500 4 19 4 21 6 21 8.700c0 3.600-2.500 6.800-9 11.800Z'
@@ -20,8 +20,15 @@ const WRITE = [
 /** 화면 아래 메뉴. 로그인, 첫 등록, 초대 화면에서는 보이지 않는다. */
 export function TabBar() {
   const path = usePathname(), box = useRef<HTMLDialogElement>(null), at = TABS.find(t => [t.href, ...t.also].includes(path))
+  const router = useRouter()
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>
+    const saved = () => { clearTimeout(t); t = setTimeout(() => router.refresh(), 1000) }
+    window.addEventListener('ourly-saved', saved)
+    return () => { clearTimeout(t); window.removeEventListener('ourly-saved', saved) }
+  }, [router])
   if (!at) return null
-  const tab = (t: typeof TABS[number]) => <Link key={t.href} href={t.href} aria-current={t === at ? 'page' : undefined}><Icon d={t.icon} />{t.name}</Link>
+  const tab = (t: typeof TABS[number]) => <Link key={t.href} href={t.href} prefetch aria-current={t === at ? 'page' : undefined}><Icon d={t.icon} />{t.name}</Link>
   return (
     <>
       <nav className="tabbar" aria-label="메뉴"><div>{TABS.slice(0, 2).map(tab)}<button type="button" onClick={() => box.current?.showModal()}><span aria-hidden="true"><Icon d="M12 5v14M5 12h14" /></span>작성</button>{TABS.slice(2).map(tab)}</div></nav>

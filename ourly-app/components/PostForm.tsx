@@ -4,7 +4,7 @@ import type { View } from '@/lib/crop'
 import { move } from '@/lib/course'
 import { homeOkBy } from '@/lib/home'
 import { errorText } from '@/lib/errors'
-import { MAX_PHOTOS, shrink, type Post } from '@/lib/feed'
+import { MAX_PHOTOS, shrink, thumb, withThumbs, type Post } from '@/lib/feed'
 import type { Place } from '@/lib/place'
 import { MAX_VIDEOS, youtubeId, youtubeIds } from '@/lib/youtube'
 import { createClient } from '@/lib/supabase/client'
@@ -58,12 +58,14 @@ export function PostForm({ uid, now, urls, ours, at, text = '', linked, today, o
         const path = `${uid}/${crypto.randomUUID()}.jpg`, { error } = await box.upload(path, p.blob!, { contentType: 'image/jpeg', cacheControl: '31536000' })
         if (error) throw new Error('사진을 올리지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.')
         sent.push(path); photos.push(path)
+        // 작은 사진은 없어도 큰 사진이 대신 나오므로 실패해도 그대로 올린다.
+        try { const t = await box.upload(thumb(path), await shrink(p.blob!, 480), { contentType: 'image/jpeg', cacheControl: '31536000' }); if (!t.error) sent.push(thumb(path)) } catch { /* 위와 같다 */ }
       }
       setBusy('저장 중…')
       const { data, error } = await db.rpc('save_post', { body, photos, day, open: open !== 'us', fans: open === 'fans', tags: tagList, place: spot?.id ?? null, post: now?.id ?? null, videos, address: spot ? '' : addr })
       if (error) throw new Error(errorText(error))
       const gone = now?.photos.filter(p => !photos.includes(p)) ?? []
-      if (gone.length) await box.remove(gone)
+      if (gone.length) await box.remove(withThumbs(gone))
       onSaved(data === 'waiting' ? open === 'fans' ? '올렸어요. 대표자가 승인하면 팔로워에게 보여요.' : '올렸어요. 대표자가 승인하면 모두에게 보여요.' : now ? '글을 고쳤어요.' : spot ? `피드에 올렸어요. ${spot.name}도 지도에 저장했어요.` : '피드에 올렸어요.')
     } catch (e) { if (sent.length) await box.remove(sent); setErr((e as Error).message); setBusy('') }
   }

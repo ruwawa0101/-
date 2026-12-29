@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { korean, monthOf } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
-import { PAGE, signPhotos, type Post } from '@/lib/feed'
+import { PAGE, signPhotos, small, withThumbs, type Post } from '@/lib/feed'
 import { loadFaces, THEMES, type Face, type Links, type Team } from '@/lib/look'
 import type { Place } from '@/lib/place'
 import { createClient } from '@/lib/supabase/client'
@@ -23,11 +23,12 @@ import { YouTubePreview } from './YouTubePreview'
 type Which = 'us' | 'all' | 'follow' | 'saved' | 'member'
 type Look = 'grid' | 'one' | 'day'
 type Month = { month: string; older: string | null; newer: string | null; list: Post[] }
-type Props = { us: Us; rep: boolean; ours: Place[]; days: number | null; dates: number; spots?: number; fans?: { followers: number; followings: number; tier: number } | null; today: string; fresh: boolean; at: { id: string; name: string } | null; text?: string; which: Which; open: string; who?: string; theme?: number; team?: Team | null; links?: Links }
-export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, fresh, at, text = '', which, open, who, theme = 0, team = null, links }: Props) {
+export type First = { posts: Post[]; urls: Record<string, string>; faces: Record<string, Face> }
+type Props = { us: Us; rep: boolean; ours: Place[]; days: number | null; dates: number; spots?: number; fans?: { followers: number; followings: number; tier: number } | null; today: string; fresh: boolean; at: { id: string; name: string } | null; text?: string; which: Which; open: string; first?: First | null; who?: string; theme?: number; team?: Team | null; links?: Links }
+export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, fresh, at, text = '', which, open, first = null, who, theme = 0, team = null, links }: Props) {
   const db = useMemo(() => createClient(), []), router = useRouter(), linked = !!us.partner
-  const [tab, setTab] = useState<Which>(which), [posts, setPosts] = useState<Post[] | null>(null), [more, setMore] = useState(false), [urls, setUrls] = useState<Record<string, string>>({})
-  const [sel, setSel] = useState(open), [form, setForm] = useState<Post | 'new' | null>(null), [say, setSay] = useState(''), [err, setErr] = useState(''), [asking, ask] = useState(''), [talk, setTalk] = useState(open), [faces, setFaces] = useState<Record<string, Face>>({}), [q, setQ] = useState(''), [tag, setTag] = useState('')
+  const [tab, setTab] = useState<Which>(which), [posts, setPosts] = useState<Post[] | null>(first?.posts ?? null), [more, setMore] = useState(first?.posts.length === PAGE), [urls, setUrls] = useState<Record<string, string>>(first?.urls ?? {})
+  const [sel, setSel] = useState(open), [form, setForm] = useState<Post | 'new' | null>(null), [say, setSay] = useState(''), [err, setErr] = useState(''), [asking, ask] = useState(''), [talk, setTalk] = useState(open), [faces, setFaces] = useState<Record<string, Face>>(first?.faces ?? {}), [q, setQ] = useState(''), [tag, setTag] = useState('')
   // 보기 방식: 3개씩(grid) 또는 하나씩(one). 이 휴대폰에 기억한다.
   const [look, setLook] = useState<Look | null>(null), mode: Look = look === 'day' && tab !== 'us' ? 'one' : look ?? (tab === 'us' ? 'grid' : 'one')
   // 날짜별 보기: 데이트한 달을 하나씩 본다.
@@ -42,19 +43,21 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
     const { data, error } = await db.rpc('feed', { which: tab, before: before ?? null, size: PAGE, who: who ?? null, ...(tag && tab === 'all' ? { tag } : {}) })
     if (n !== turn.current) return
     if (error) { setErr(errorText(error)); setPosts(p => p ?? []); return }
-    const list = data as Post[], [got, who2] = await Promise.all([signPhotos(db, [...list.flatMap(p => [...p.photos, ...(p.team?.avatar ? [p.team.avatar] : [])]), ...(tab === 'us' ? [team?.avatar, team?.cover].filter(x => typeof x === 'string') : [])]), loadFaces(db, [...list.map(p => p.author), ...(tab === 'us' ? [us.me.id, ...(us.partner ? [us.partner.id] : [])] : [])])])
+    const list = data as Post[], [got, who2] = await Promise.all([signPhotos(db, [...list.flatMap(p => [...withThumbs(p.photos), ...(p.team?.avatar ? [p.team.avatar] : [])]), ...(tab === 'us' ? [team?.avatar, team?.cover].filter(x => typeof x === 'string') : [])]), loadFaces(db, [...list.map(p => p.author), ...(tab === 'us' ? [us.me.id, ...(us.partner ? [us.partner.id] : [])] : [])])])
     if (n !== turn.current) return
     setUrls(u => ({ ...u, ...got })); setFaces(f => ({ ...f, ...who2 })); setPosts(p => before ? [...p ?? [], ...list.filter(x => !p?.some(y => y.id === x.id))] : list); setMore(list.length === PAGE); setErr('')
   }, [db, tab, who, tag, us.me.id, us.partner?.id, team?.avatar, team?.cover]) // eslint-disable-line react-hooks/exhaustive-deps
   const page = useCallback(async (month: string | null) => {
     const { data, error } = await db.rpc('posts_in', { month })
     if (error) { setErr(errorText(error)); return }
-    const m = data as Month, got = await signPhotos(db, m.list.flatMap(p => p.photos))
+    const m = data as Month, got = await signPhotos(db, withThumbs(m.list.flatMap(p => p.photos)))
     setUrls(u => ({ ...u, ...got })); setCal(m)
   }, [db])
   const daily = tab === 'us' && mode === 'day'
   useEffect(() => { if (daily) page(null); else setCal(null) }, [daily, page])
-  useEffect(() => { setPosts(null); load() }, [load])
+  // 서버가 보내준 글이 있으면 먼저 보여주고, 뒤에서 새 글이 있는지 다시 확인한다.
+  const given = useRef(!!first)
+  useEffect(() => { if (given.current) given.current = false; else setPosts(null); load() }, [load])
   useEffect(() => { if (fresh) { setSeed({ at, text }); setForm('new'); setSel(''); router.replace('/feed', { scroll: false }) } }, [fresh, router]) // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (t: Which) => { setTab(t); setSel(''); setForm(null); setSay(''); setQ(''); setTag('') }
   const change = (id: string, f: (p: Post) => Post) => { const g = (p: Post) => p.id === id ? f(p) : p; setPosts(l => l?.map(g) ?? null); setCal(c => c && { ...c, list: c.list.map(g) }) }
@@ -76,7 +79,7 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
   const erase = async (p: Post) => {
     const { data, error } = await db.rpc('delete_post', { post: p.id })
     if (error) { setErr(errorText(error)); return }
-    await db.storage.from('photos').remove(data as string[]); drop(p.id, '글을 지웠어요.'); router.refresh()
+    await db.storage.from('photos').remove(withThumbs(data as string[])); drop(p.id, '글을 지웠어요.'); router.refresh()
   }
   const answer = async (p: Post, agree: boolean) => {
     const { error } = await db.rpc('answer_public', { kind: 'post', item: p.id, agree })
@@ -104,7 +107,7 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
       {asking === p.id && <div className="stack note"><p>글과 사진을 지울까요? 되돌릴 수 없어요.</p><div className="row"><button type="button" className="go" onClick={() => erase(p)}>지우기</button><button type="button" onClick={() => ask('')}>취소</button></div></div>}
       {rep && p.waiting && !p.mine && <div className="stack note"><p>{p.nickname}님이 모두에게 공개하고 싶어 해요.</p><div className="row"><button type="button" className="go" onClick={() => answer(p, true)}>승인</button><button type="button" onClick={() => answer(p, false)}>우리만 보기</button></div></div>}
     </article>) }
-  const shots = (l: Post[]) => <div className="shots">{l.map(p => <button key={p.id} type="button" aria-label={`${p.ours ? korean(p.day) : monthOf(p.day)} ${p.place?.name ?? ''} 글 보기`} onClick={() => { setSel(p.id); scrollTo(0, 0) }}>{p.photos.length ? urls[p.photos[0]] && <img src={urls[p.photos[0]]} alt="" loading="lazy" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" loading="lazy" />}{p.videos.length > 0 && <em aria-label="영상">▶</em>}{p.photos.length > 1 && <i>{p.photos.length}</i>}</button>)}</div>
+  const shots = (l: Post[]) => <div className="shots">{l.map(p => <button key={p.id} type="button" aria-label={`${p.ours ? korean(p.day) : monthOf(p.day)} ${p.place?.name ?? ''} 글 보기`} onClick={() => { setSel(p.id); scrollTo(0, 0) }}>{p.photos.length ? small(urls, p.photos[0]) && <img src={small(urls, p.photos[0])} alt="" loading="lazy" /> : <img src={`https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg`} alt="" loading="lazy" />}{p.videos.length > 0 && <em aria-label="영상">▶</em>}{p.photos.length > 1 && <i>{p.photos.length}</i>}</button>)}</div>
   const show = (l: Post[]) => <>
     <div className="row looks" role="group" aria-label="보기 방식"><button type="button" aria-pressed={mode === 'grid'} onClick={() => view('grid')}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3 3h5v5H3zM9.500 3h5v5h-5zM16 3h5v5h-5zM3 9.500h5v5H3zM9.500 9.500h5v5h-5zM16 9.500h5v5h-5zM3 16h5v5H3zM9.500 16h5v5h-5zM16 16h5v5h-5z" /></svg>3개씩</button><button type="button" aria-pressed={mode === 'one'} onClick={() => view('one')}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M5 3h14v12H5zM5 17h14v4H5z" /></svg>하나씩</button>{tab === 'us' && <button type="button" aria-pressed={mode === 'day'} onClick={() => view('day')}>날짜별</button>}</div>
     {mode === 'day' ? !cal ? <p className="s">불러오는 중이에요…</p> : <>
