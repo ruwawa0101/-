@@ -1,12 +1,27 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** 데이트 일정. at이 비어 있으면 하루 종일이다. */
-export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; open_after: number | null; mine: boolean; who: string | null; place: { id: string; name: string } | null }
+export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean } | null }
+/** 그날 코스 공개 예약. done이면 공개했고, short면 장소가 모자라 공개하지 않았다. */
+export type Share = { day: string; after: number; title: string; state: 'wait' | 'done' | 'short'; course: string | null }
 /** [몇 분 전, 이름, 시간을 정했을 때만, 시간을 비웠을 때만] */
 export const REMIND: { n: number; name: string; for?: 'time' | 'day' }[] = [{ n: 10080, name: '일주일 전' }, { n: 4320, name: '3일 전' }, { n: 1440, name: '하루 전' }, { n: 180, name: '3시간 전', for: 'time' }, { n: 60, name: '1시간 전', for: 'time' }, { n: 30, name: '30분 전', for: 'time' }, { n: 0, name: '당일 아침', for: 'day' }]
 export const reminds = (at: string) => REMIND.filter(r => !r.for || (r.for === 'time') === !!at)
 /** 다녀온 날부터 며칠 뒤에 공개할지 */
 export const LATER = [[0, '바로'], [3, '3일 뒤'], [7, '일주일 뒤'], [30, '한 달 뒤']] as const
+/** 그날 코스를 며칠 뒤에 공개할지 */
+export const DAYS = [[3, '3일 뒤'], [7, '일주일 뒤'], [30, '한 달 뒤']] as const
 /** '19:30' → '오후 7:30' */
 export const clock = (at: string) => `${+at.slice(0, 2) < 12 ? '오전' : '오후'} ${+at.slice(0, 2) % 12 || 12}:${at.slice(3, 5)}`
 export const ourPlans = async (db: SupabaseClient) => ((await db.rpc('our_plans')).data ?? []) as Plan[]
+const mins = (at: string) => +at.slice(0, 2) * 60 + +at.slice(3, 5)
+/** 시간 순서. 시간을 정하지 않은 일정은 맨 뒤에 둔다. */
+export const inTime = <T extends { at: string | null }>(list: T[]) => [...list].sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'))
+/** 두 일정 사이. '1시간 30분' */
+export const gap = (a: string, b: string) => { const n = mins(b) - mins(a), h = Math.floor(n / 60), m = n % 60; return n <= 0 ? '' : [h && `${h}시간`, m && `${m}분`].filter(Boolean).join(' ') }
+/** 두 일정 사이 분 */
+export const between = (a: string, b: string) => mins(b) - mins(a)
+/** 이어서 잡을 때 먼저 넣어둘 시간. 두 시간 뒤가 자정을 넘으면 비워둔다. */
+export const nextAt = (at: string | null) => { if (!at) return ''; const n = mins(at) + 120; return n < 1440 ? `${String(Math.floor(n / 60)).padStart(2, '0')}:${at.slice(3, 5)}` : '' }
+/** 지난 일정은 past, 오늘 바로 다음 일정은 on */
+export const stage = (list: Plan[], p: Plan, today: string, now: string) => p.day < today ? 'past' : p.day > today || !p.at ? '' : p.at < now ? 'past' : inTime(list).find(x => x.at && x.at >= now)?.id === p.id ? 'on' : ''

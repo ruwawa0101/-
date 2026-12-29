@@ -213,16 +213,31 @@ import { left } from '../lib/bucket.ts'
 import { clean } from '../lib/clean.ts'
 import { page } from '../lib/export.ts'
 import { zip } from '../lib/zip.ts'
-import { clock, reminds } from '../lib/plan.ts'
+import { clock, gap, inTime, nextAt, reminds, stage, type Plan } from '../lib/plan.ts'
 import { line as said, notes as phone } from '../lib/alerts.ts'
-import { googleLink as toGoogle, monthMarks as marksOf } from '../lib/recent.ts'
+import { googleLink as toGoogle, monthMarks as marksOf, weekOf } from '../lib/recent.ts'
 test('데이트 일정', () => {
   assert.deepEqual(['00:05', '09:30', '12:00', '19:05'].map(clock), ['오전 12:05', '오전 9:30', '오후 12:00', '오후 7:05'])
   assert.ok(reminds('').some(r => r.n === 0) && !reminds('').some(r => r.n === 60)); assert.ok(reminds('10:00').some(r => r.n === 60) && !reminds('10:00').some(r => r.n === 0))
-  const p = (id: string, day: string, at: string | null) => ({ id, title: id, day, at, memo: '', remind: [], open_after: null, mine: true, who: null, place: null }), plans = [p('밤', '2027-01-02', '20:00'), p('낮', '2027-01-02', '12:00'), p('지남', '2026-12-01', null)]
+  const p = (id: string, day: string, at: string | null) => ({ id, title: id, day, at, memo: '', remind: [], mine: true, who: null, place: null }), plans = [p('밤', '2027-01-02', '20:00'), p('낮', '2027-01-02', '12:00'), p('지남', '2026-12-01', null)]
   assert.deepEqual(upcoming({ since: null, people: [], events: [], plans }, '2026-12-30').map(e => [e.plan, e.left, e.at]), [['낮', 3, '12:00'], ['밤', 3, '20:00']])
+  assert.deepEqual([weekOf('2027-01-02')[0], weekOf('2027-01-02')[6], weekOf('2027-01-03')[0]], ['2026-12-27', '2027-01-02', '2027-01-03'])
   assert.deepEqual(marksOf({ since: null, people: [], events: [], courses: [], visits: [], plans }, '2027-01')['2027-01-02'].map(m => m.kind), ['plan', 'plan'])
   assert.ok(decodeURIComponent(toGoogle('밤', '2027-01-31', '23:00')).includes('dates=20270131T230000/20270201T010000')); assert.ok(toGoogle('날', '2027-01-31').includes('20270131%2F20270201'))
   const a = { kind: 'plan', at: '', who: null, n: 60, ref: 'x', title: '성수 · 오후 7:30', fresh: true }
   assert.deepEqual(said(a), ['1시간 뒤: 성수 · 오후 7:30', '/calendar?plan=x']); assert.deepEqual(phone({ subs: [], quiet: true, list: [a] }, '2026-12-30'), [{ body: '새 소식이 있어요', url: '/alerts' }])
+})
+test('하루 일정은 시간 순서로 이어진다', () => {
+  const p = (id: string, at: string | null, day = '2026-12-30') => ({ id, at, day }) as Plan, l = [p('밤', '19:30'), p('미정', null), p('낮', '12:00')]
+  assert.deepEqual(inTime(l).map(x => x.id), ['낮', '밤', '미정']); assert.deepEqual([gap('12:00', '13:30'), gap('12:00', '14:00'), gap('12:00', '12:00')], ['1시간 30분', '2시간', '']); assert.deepEqual([nextAt('09:30'), nextAt('22:10'), nextAt(null)], ['11:30', '', ''])
+  assert.deepEqual(l.map(x => stage(l, x, '2026-12-30', '13:00')), ['on', '', 'past']); assert.equal(stage(l, l[0], '2026-12-29', '13:00'), ''); assert.equal(stage(l, l[1], '2026-12-31', '13:00'), 'past')
+})
+import { legLink, legText, routeLink, tight, total, travel } from '../lib/travel.ts'
+test('이동 시간과 길찾기 주소', () => {
+  const at = (name: string, lat: number, lng: number) => ({ name, lat, lng }), a = at('성수, 카페/1', 37.5446, 127.0559), b = at('서울숲', 37.5446, 127.0445), gn = at('강남', 37.498, 127.0276), bs = at('부산', 35.1587, 129.1604), jj = at('제주', 33.4996, 126.5312)
+  const t = travel(a, b)!; assert.ok(t.walk! > 15 && t.walk! < 25 && t.car < t.walk!); assert.equal(travel(a, gn)!.walk, null); assert.ok(travel(a, bs)!.car > 240 && travel(a, bs)!.car < 420); assert.equal(travel(a, jj), null)
+  assert.match(legText(a, b), /^걸어서 약 \d+분 · 차로 약 \d+분 \(직선 1\.0km\)$/); assert.equal(legText(a, a), '바로 옆이에요'); assert.match(legText(a, jj), /비행기/)
+  assert.equal(legLink(a, b), `https://map.kakao.com/link/by/walk/${encodeURIComponent('성수  카페 1')},37.5446,127.0559/${encodeURIComponent('서울숲')},37.5446,127.0445`); assert.ok(legLink(a, gn).includes('/by/traffic/'))
+  assert.ok(routeLink([a, b, gn]).includes('/by/car/')); assert.equal(routeLink([a]), ''); assert.equal(routeLink(Array(8).fill(a)), ''); assert.equal(total([a, jj]), ''); assert.match(total([a, b, gn]), /^이동 약 /)
+  assert.ok(tight(a, gn, 10) && !tight(a, b, 60))
 })

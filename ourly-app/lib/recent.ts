@@ -81,6 +81,8 @@ export const cells = (ym: string) => {
   const first = `${ym}-01`, size = daysBetween(first, `${nextMonth(ym, 1)}-01`)
   return [...Array(new Date(first + 'T00:00:00Z').getUTCDay()).fill(''), ...Array.from({ length: size }, (_, i) => addDays(first, i))] as string[]
 }
+/** 그날이 있는 한 주. 일요일부터 7일 */
+export const weekOf = (d: string) => { const n = new Date(d + 'T00:00:00Z').getUTCDay(); return Array.from({ length: 7 }, (_, i) => addDays(d, i - n)) }
 /** 구글 캘린더에 넣을 시각. 끝나는 때는 두 시간 뒤로 잡는다. */
 const stamp = (d: string, at: string, more = 0) => new Date(Date.parse(`${d}T${at}:00Z`) + more * 3600e3).toISOString().slice(0, 19).replace(/[-:]/g, '')
 export const googleLink = (title: string, d: string, at?: string | null) =>

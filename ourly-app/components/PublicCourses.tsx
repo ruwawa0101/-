@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { VIBES, won } from '@/lib/about'
-import { distance, length, meters, type PublicCourse } from '@/lib/course'
+import { distance, length, type PublicCourse } from '@/lib/course'
 import { ago } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import { signPhotos } from '@/lib/feed'
@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Avatar } from './Avatar'
 import { Badge } from './Badge'
 import { CharacterImage } from './CharacterImage'
+import { legText } from '@/lib/travel'
 import { CourseMap } from './CourseMap'
 import { Flag } from './Flag'
 import { useKinds } from './Kinds'
@@ -41,7 +42,7 @@ export function PublicCourses({ open, onCopied }: { open: string; onCopied: (id:
       {(sel.cost !== null || sel.vibes.length > 0) && <p className="row">{[won(sel.cost), ...sel.vibes].filter(Boolean).map(t => <span key={t} className="tag">{t}</span>)}</p>}
       {sel.memo && <p style={{ whiteSpace: 'pre-wrap' }}>{sel.memo}</p>}
       {sel.stops.length > 0 && <CourseMap stops={sel.stops} />}
-      <section className="card"><h2>방문 순서</h2><ol className="stops">{sel.stops.map((s, i) => <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${distance(meters(sel.stops[i - 1], s))}`].filter(Boolean).join(' · ')}</span><span className="row"><Link className="btn" href={`/map?id=${s.id}`}>장소 보기</Link></span></span></li>)}</ol>
+      <section className="card"><h2>방문 순서</h2><ol className="stops">{sel.stops.map((s, i) => <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${legText(sel.stops[i - 1], s)}`].filter(Boolean).join(' · ')}</span><span className="row"><Link className="btn" href={`/map?id=${s.id}`}>장소 보기</Link></span></span></li>)}</ol>
         <div className="row">{heart(sel)}{sel.ours ? <Link className="btn" href={`/courses?id=${sel.id}`}>우리 코스에서 보기</Link> : <button type="button" className="go" disabled={busy} onClick={() => copy(sel)}>{sel.copied ? '한 번 더 내 코스에 담기' : '내 코스에 담기'}</button>}</div>
         {sel.can_pick && <button type="button" disabled={busy} onClick={() => start(async () => { const { error } = await db.rpc('pick_item', { kind: 'course', item: sel.id, on_: !sel.picked }); if (error) setErr(errorText(error)); else change({ ...sel, picked: !sel.picked }) })}>{sel.picked ? '추천에서 내리기' : '추천에 올리기'}</button>}
         {sel.copies > 0 && <p className="s">{sel.copies}명이 담아 갔어요.</p>}{!sel.ours && <Flag kind="course" item={sel.id} onDone={t => { setSel(null); setSay(t); setList(l => l?.filter(x => x.id !== sel.id) ?? null) }} />}</section>

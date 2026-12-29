@@ -14,6 +14,7 @@ import { parseCharacter } from '@/lib/characters'
 import { loadUs } from '@/lib/couple'
 import { dayCount, daysBetween, korean, today, upcoming } from '@/lib/dates'
 import type { Place } from '@/lib/place'
+import { Timeline } from '@/components/Timeline'
 import { clock, ourPlans } from '@/lib/plan'
 import { signPhotos, small, withThumbs, type Post } from '@/lib/feed'
 import { area, sidoNames, sidoOf } from '@/lib/recent'
@@ -43,12 +44,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
   const items = toItems((bucket.data ?? []) as BucketRow[], (todos.data ?? []) as Todo[], [], !!on, now), sum = itemSum(items), each = eachSum(items)
-  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [], plans: dates }, now)[0]
+  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [], plans: dates.filter(p => p.day > now) }, now)[0]
   const wed = on ? couple.wed : null, wedLine = wed ? wed > now ? `결혼식 D-${daysBetween(now, wed)}` : `결혼 ${dayCount(wed, now).toLocaleString('ko')}일째` : ''
   const memory: Past | null = old && { title: old.kind === 'year' ? `${old.n}년 전 오늘` : old.kind === 'day' ? '100일 전 오늘' : '한 달 전 오늘', day: old.day, more: [...new Set(old.posts.flatMap(p => p.place?.name ?? []))].join(', '), shots: old.posts.map(p => ({ id: p.id, url: p.photos.length ? small(urls, p.photos[0]) ?? '' : `https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg` })) }
   const bigWed = !!wed && wed <= now && couple?.main_day === 'wed', sinceLine = bigWed && couple?.since ? `만난 지 ${dayCount(couple.since, now).toLocaleString('ko')}일` : ''
   const kinds = on ? [me, partner].map(p => parseCharacter(p.character_key).kind) : [], together = kinds.includes('peach') && kinds.includes('butter')
   const other = partner?.character_key ?? (parseCharacter(me.character_key).kind === 'butter' ? 'peach' : 'butter')
+  const day = dates.filter(p => p.day === now)
   return (
     <>
       <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><span className="row" style={{ flexWrap: 'nowrap' }}><Link className="btn back" href="/map?find=1" aria-label="장소 검색"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6" /><path d="M15 15l5 5" /></svg></Link><Link className="btn back bell" href="/alerts" aria-label={`알림 ${fresh}개`}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15ZM10 21h4" /></svg>{fresh > 0 && <i>{fresh > 99 ? '99+' : fresh}</i>}</Link></span></div></header>
@@ -64,6 +66,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         {on && rep.data && rep.data.requested_by !== me.id && <p className="note">대표자를 바꾸자는 요청이 왔어요. <Link href="/settings">마이에서 확인</Link></p>}
         {again.data?.state === 'got' && <Rejoin r={again.data as Again} />}
         {!on && (way === 'solo' && !couple ? <details className="card"><summary>연인이 있나요? 우리로 연결하기</summary><p className="s" style={{ margin: '8px 0' }}>초대 링크를 보내면 디데이, 사진, 버킷리스트를 둘이 함께 쓸 수 있어요.</p><InviteButton waiting={false} /></details> : <section className="card"><h2>{couple ? '상대방을 기다리고 있어요' : '둘이 함께 써요'}</h2><InviteButton waiting={!!couple} /></section>)}
+        {day.length > 0 && <section className="card"><div className="row sp"><h2>오늘의 일정</h2><Link className="more" href={`/calendar?plan=${day[0].id}`}>캘린더 ›</Link></div><Timeline plans={day} today={now} linked={!!on} /></section>}
         <Link className="strip" href="/bucket"><Heart state={sum.all && sum.done === sum.all ? 2 : sum.done ? 1 : 0} size={50} />
           <span><span className="s">{on ? '우리' : '내'} 버킷리스트</span><b>{sum.all ? `${sum.all}개 중 ${sum.done}개 채웠어요` : '하고 싶은 것을 담아보세요'}</b>{on && each.all > 0 && <span className="s">나 {each.mine}개 · {partner.nickname} {each.other}개{each.all > each.mine && <> · <b className="lf">나는 {each.all - each.mine}개 남음</b></>}</span>}<span className="bar"><i style={{ width: `${sum.all ? sum.done / sum.all * 100 : 0}%` }} /></span></span><span aria-hidden="true">›</span></Link>
         <nav className="kinds" aria-label="장소 종류">{cats.filter(k => k.shown).map(k => <Link key={k.key} href={`/map?kind=${encodeURIComponent(k.key)}`} style={tone(k.color)}><CatIcon icon={k.icon} />{k.label}</Link>)}</nav>

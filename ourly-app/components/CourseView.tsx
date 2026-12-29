@@ -3,12 +3,13 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { State } from '@/app/actions'
 import { deleteCourse, finishCourse, saveCourse } from '@/app/courses/actions'
-import { distance, length, MAX_STOPS, meters, move, problem, shareText, type Course } from '@/lib/course'
+import { distance, length, MAX_STOPS, move, problem, shareText, type Course } from '@/lib/course'
 import { daysBetween, korean } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import { openLinks, type Place } from '@/lib/place'
 import { createClient } from '@/lib/supabase/client'
 import { useKinds } from './Kinds'
+import { legText, routeLink, total } from '@/lib/travel'
 import { CourseMap } from './CourseMap'
 import { PublicCourses } from './PublicCourses'
 import { ShareCourse } from './ShareCourse'
@@ -21,7 +22,7 @@ const when = (c: Course, today: string) => {
   const n = daysBetween(today, c.on_date)
   return `${korean(c.on_date)} · ${n > 0 ? `D-${n}` : n ? '날짜가 지났어요' : '오늘'}`
 }
-const summary = (s: Place[]) => [`${s.length}곳`, s.length > 1 && `직선거리 ${distance(length(s))}`].filter(Boolean).join(' · ')
+const summary = (s: Place[]) => [`${s.length}곳`, s.length > 1 && `직선거리 ${distance(length(s))}`, total(s)].filter(Boolean).join(' · ')
 
 export function CourseView({ courses, open, adding, linked, today, fresh, pub = '' }: Props) {
   const router = useRouter()
@@ -76,9 +77,10 @@ function Detail({ c, linked, today, busy, say, act, edit, back }: DetailProps) {
       {say.ok && <p className="s" role="status">{say.ok}</p>}
       {say.error && <p className="err" role="alert">{say.error}</p>}
       {c.stops.length > 0 && <CourseMap stops={c.stops} />}
+      {routeLink(c.stops) && <><a className="btn" href={routeLink(c.stops)} target="_blank" rel="noopener noreferrer">카카오맵에서 전체 길 보기</a><p className="s">지도의 선은 가는 순서예요. 이동 시간은 거리로 어림한 것이라 실제와 다를 수 있어요.</p></>}
       <section className="card"><h2>방문 순서</h2>
         {c.stops.length ? <ol className="stops">{c.stops.map((s, i) => { const l = openLinks(s), no = c.done_on ? '' : problem(s, c.on_date ?? today); return (
-          <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${distance(meters(c.stops[i - 1], s))}`, s.checked && '방문 인증'].filter(Boolean).join(' · ')}</span>{no && <><br /><span className="err">{no}</span></>}
+          <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${legText(c.stops[i - 1], s)}`, s.checked && '방문 인증'].filter(Boolean).join(' · ')}</span>{no && <><br /><span className="err">{no}</span></>}
             <span className="row"><a href={l.naver} target="_blank" rel="noopener noreferrer">네이버 지도</a><a href={l.kakao} target="_blank" rel="noopener noreferrer">카카오맵</a></span></span></li>) })}</ol> : <p className="s">담긴 장소가 없어졌어요. 코스를 고쳐 새 장소를 담아주세요.</p>}
         <div className="two"><button type="button" onClick={edit}>고치기</button><button type="button" onClick={share}>공유하기</button></div>
         {copied && <p className="s" role="status">{copied}</p>}
@@ -133,7 +135,7 @@ function Editor({ first, open, today, onClose, onSaved }: { first: Draft; open: 
         <label>가는 날 (선택)<input type="date" value={d.date} min="2000-01-01" max="2100-01-01" onChange={e => put({ date: e.target.value })} /></label>
         <b>방문 순서{stops.length > 0 && <span className="s"> · {summary(stops)}</span>}</b>
         {stops.length ? <ol className="stops">{stops.map((s, i) => { const no = problem(s, d.date || today); return (
-          <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${distance(meters(stops[i - 1], s))}`].filter(Boolean).join(' · ')}</span>{no && <><br /><span className="err">{no}</span></>}</span>
+          <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${legText(stops[i - 1], s)}`].filter(Boolean).join(' · ')}</span>{no && <><br /><span className="err">{no}</span></>}</span>
             <span className="mv"><button type="button" aria-label={`${s.name} 앞으로`} disabled={!i} onClick={() => put({ stops: move(stops, i, i - 1) })}>↑</button><button type="button" aria-label={`${s.name} 뒤로`} disabled={i === stops.length - 1} onClick={() => put({ stops: move(stops, i, i + 1) })}>↓</button><button type="button" aria-label={`${s.name} 빼기`} onClick={() => put({ stops: stops.filter(x => x.id !== s.id) })}>×</button></span></li>) })}</ol>
           : <p className="s">아래에서 장소를 골라 담아주세요.</p>}
         {err && <p className="err" role="alert">{err}</p>}

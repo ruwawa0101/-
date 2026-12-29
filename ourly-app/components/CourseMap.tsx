@@ -1,10 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { loadNaver, watchDenied, NAVER_KEY, type Maps, type Marker, type NaverMap } from '@/lib/naver'
-import type { Place } from '@/lib/place'
 
 /** 번호가 붙은 핀을 순서대로 이어 보여준다. 지도를 쓸 수 없으면 아무것도 그리지 않는다. */
-export function CourseMap({ stops }: { stops: Place[] }) {
+export function CourseMap({ stops }: { stops: { id: string; name: string; lat: number; lng: number }[] }) {
   const box = useRef<HTMLDivElement>(null), map = useRef<NaverMap | null>(null), drawn = useRef<Marker[]>([])
   const [maps, setMaps] = useState<Maps | null>(null), [off, setOff] = useState(!NAVER_KEY)
   useEffect(() => {
