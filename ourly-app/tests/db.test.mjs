@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -1069,4 +1069,20 @@ test('메모장: 둘이 함께 쓰고, 나만 보기는 새지 않는다', async
   await as('메모가', "select save_memo('이전 화면', memo => $1, ver => $2)", [id, (await one('메모가', id)).ver]); assert.equal((await one('메모가', id)).title, '여행 준비'); await fails(as('메모다', "select add_memo_line($1, 'x')", [id]), /not_found/); await fails(as('메모나', "select drop_memo_line($1, 1, '깜짝 선물')", [solo]), /not_found/); await fails(as('메모가', "select add_memo_line($1, ' ✓ ')", [id]), /empty_memo/); await fails(as('메모가', "select add_memo_line($1, repeat('가', 2400))", [id]), /memo_long/)
   await as('메모나', 'select pin_memo($1, true)', [id]); assert.equal((await list('메모가'))[0].id, id); assert.equal(val(await as('메모나', 'select export_mine()')).memos.length, 1)
   await sys("update couples set status = 'ended' where id = $1", [cid]); assert.equal((await list('메모나')).length, 0); assert.equal((await list('메모가')).length, 2)
+})
+
+test('비공개 계정: 프로필만 보이고 서로 팔로우해야 글과 지도가 열린다', async () => {
+  for (const [i, k] of ['잠가', '잠나', '잠다', '잠라'].entries()) { U[k] = `00000000-0000-4000-8000-00000000370${i}`; await sys('insert into auth.users values ($1)', [U[k]]); await as(k, 'insert into profiles (id, nickname) values ($1, $2)', [U[k], k]) }
+  const photo = `${U['잠가']}/${crypto.randomUUID()}.jpg`; await as('잠가', "select save_post('글', $1, '2026-01-05', true)", [[photo]])
+  const id = val(await sys('select id from posts where author_id = $1', [U['잠가']])), sees = async k => [val(await as(k, "select feed('member', null, 20, $1)", [U['잠가']])).length, val(await as(k, "select feed('all', null, 100)")).filter(p => p.id === id).length, +val(await sys('select 1')) && (await as(k, 'select private.can_see_photo($1) v', [photo]).then(r => r[0].v, () => null))], mem = async k => val(await as(k, 'select member($1)', [U['잠가']])), follow = (a, b, on = true) => as(a, 'select follow($1, $2)', [U[b], on])
+  assert.deepEqual((await sees('잠나')).slice(0, 2), [1, 1]); assert.equal((await mem('잠나')).private, false)
+  await as('잠가', "select set_open('posts', 'mutual')"); await as('잠가', "select set_open('map', 'mutual')")
+  let m = await mem('잠나'); assert.deepEqual([m.nickname, m.closed, m.private, m.map, m.posts], ['잠가', true, true, false, 0]); assert.deepEqual((await sees('잠나')).slice(0, 2), [0, 0]); assert.notEqual((await sees('잠나'))[2], true)
+  // 한쪽만 팔로우해서는 열리지 않는다
+  await follow('잠나', '잠가'); assert.deepEqual((await sees('잠나')).slice(0, 2), [0, 0]); await as('잠다', "select save_post('다', $1, '2026-01-05', true)", [[`${U['잠다']}/${crypto.randomUUID()}.jpg`]]); await follow('잠가', '잠다'); assert.deepEqual((await sees('잠다')).slice(0, 2), [0, 0]); await fails(as('잠나', 'select like_post($1, true)', [id]), /not_found/); await fails(as('잠나', 'select member_map($1)', [U['잠가']]), /not_found/)
+  await follow('잠가', '잠나'); assert.deepEqual((await sees('잠나')).slice(0, 2), [1, 1]); m = await mem('잠나'); assert.deepEqual([m.closed, m.private, m.map], [false, true, true]); await as('잠나', 'select member_map($1)', [U['잠가']]); assert.equal((await sees('잠가'))[0], 1)
+  await follow('잠가', '잠나', false); assert.deepEqual((await sees('잠나')).slice(0, 2), [0, 0])
+  // 연결하면 둘 중 한 명만 켜도 상대방 글까지 함께 닫힌다
+  await as('잠라', "select save_post('라', $1, '2026-01-05', true)", [[`${U['잠라']}/${crypto.randomUUID()}.jpg`]]); const other = async k => val(await as(k, "select feed('member', null, 20, $1)", [U['잠라']])).length; assert.equal(await other('잠다'), 1)
+  const cid = val(await as('잠가', 'select create_couple()')); await sys('insert into couple_members (couple_id, user_id) values ($1, $2)', [cid, U['잠라']]); await sys("update couples set status = 'active', rep_id = $2 where id = $1", [cid, U['잠가']]); assert.equal(await other('잠다'), 0); assert.equal(val(await as('잠라', 'select my_open()')).partner.posts, 'mutual')
 })

@@ -21,6 +21,9 @@ type Props = { uid: string; now?: Post; urls: Record<string, string>; ours: Plac
 export function PostForm({ uid, now, urls, ours, at, text = '', first, ask = false, linked, today, onClose, onSaved }: Props) {
   const db = useMemo(() => createClient(), []), file = useRef<HTMLInputElement>(null)
   const [pics, setPics] = useState<Pic[]>(now?.photos.map(path => ({ path, url: urls[path] ?? '' })) ?? []), [body, setBody] = useState(now?.body ?? text), [day, setDay] = useState(now?.day ?? first?.day ?? today)
+  // 글을 공개해도 프로필 공개 범위가 더 좁으면 그쪽을 따른다. 둘 중 좁은 쪽을 알려준다.
+  const [lock, setLock] = useState('all')
+  useEffect(() => { db.rpc('my_open').then(({ data }) => { const o = data as { posts: string; partner: { posts: string } | null } | null; if (o) setLock(['none', 'mutual', 'fans'].find(v => v === o.posts || v === o.partner?.posts) ?? 'all') }) }, [db])
   const [spot, setSpot] = useState<Spot | null>(now ? now.place : at), [q, setQ] = useState(''), [found, setFound] = useState<Place[]>([]), [open, setOpen] = useState<'us' | 'fans' | 'all'>(now ? !now.is_public && !now.open_on ? 'us' : now.fans ? 'fans' : 'all' : typeof first?.after === 'number' ? 'all' : 'us'), [tags, setTags] = useState(now?.tags.map(t => `#${t}`).join(' ') ?? '')
   const [crop, setCrop] = useState<Pic | null>(null), [sort, setSort] = useState(false), [busy, setBusy] = useState(''), [err, setErr] = useState('')
   const [tubes, setTubes] = useState(now?.videos.length ? now.videos.map(v => `https://youtu.be/${v}`) : ['']), [addr, setAddr] = useState(now?.address ?? ''), [want, setWant] = useState(''), [hits, setHits] = useState<string[]>([])
@@ -103,7 +106,7 @@ export function PostForm({ uid, now, urls, ours, at, text = '', first, ask = fal
           {hits.length > 0 && <div className="stack note" style={{ gap: 8 }}><b>이 주소인가요?</b>{hits.map(h => <button key={h} type="button" onClick={() => { setAddr(h); setWant('') }}>{h}</button>)}</div>}
           <p className="s">장소나 주소를 넣고 공개하면, 지도에서 그 장소나 주소를 찾는 사람에게 후기처럼 보여요. 집 주소는 적지 마세요.</p></div>}
       <fieldset className="who2 w3"><legend>누가 볼 수 있나요?</legend>{([['us', linked ? '우리만' : '나만'], ['fans', '팔로워만'], ['all', '모두에게']] as const).map(([k, n]) => <label key={k}><input type="radio" name="open" checked={open === k} onChange={() => setOpen(k)} />{n}</label>)}</fieldset>
-      {open !== 'us' && <p className="s">{open === 'fans' ? '팔로우한 회원만 볼 수 있어요. 누구나 팔로우할 수 있으니 완전히 숨겨지는 것은 아니에요.' : '로그인한 회원 모두가 볼 수 있어요. 데이트한 날은 달까지만 보여요.'} 집이나 회사, 연락처가 보이지 않는지 확인하고, 다른 사람 얼굴은 허락을 받고 올려주세요.</p>}
+      {open !== 'us' && <p className="s">{lock === 'none' ? '지금은 프로필 공개 범위가 ‘우리만 보기’라 다른 회원에게 보이지 않아요.' : lock === 'mutual' ? '비공개 계정이라 서로 팔로우한 회원만 볼 수 있어요.' : open === 'fans' || lock === 'fans' ? '팔로우한 회원만 볼 수 있어요. 누구나 팔로우할 수 있으니 완전히 숨겨지는 것은 아니에요.' : '로그인한 회원 모두가 볼 수 있어요. 데이트한 날은 달까지만 보여요.'} 집이나 회사, 연락처가 보이지 않는지 확인하고, 다른 사람 얼굴은 허락을 받고 올려주세요.</p>}
       {open !== 'us' && !now?.is_public && <div className="stack" style={{ gap: 8 }}><Choose show wide label="언제 공개할까요?" value={wait} list={LATER as readonly (readonly [number, string])[]} onPick={setWait} />
         <p className="s">{!wait ? '올리면 바로 보여요. 지금 있는 곳이 알려질까 걱정되면 며칠 뒤로 미뤄보세요.' : later ? `데이트한 날부터 세요. ${korean(opens)} 오전 10시에 저절로 공개되고, 그 전에는 ${linked ? '우리만' : '나만'} 볼 수 있어요.${ask ? ' 그날 대표자에게 공개해도 되는지 물어봐요.' : ''}` : '데이트한 날부터 벌써 그만큼 지나서, 올리면 바로 공개돼요.'}</p></div>}
       <label className="check"><input type="checkbox" checked={ad} onChange={e => setAd(e.target.checked)} />대가를 받은 글이에요</label>{ad && <p className="s">글에 &lsquo;광고&rsquo; 표시가 붙어요. 돈, 제품, 초대권을 받았거나 할인을 받고 쓴 글이면 꼭 켜주세요.</p>}
