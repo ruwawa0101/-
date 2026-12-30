@@ -26,7 +26,7 @@ export function Guide() {
     return () => { removeEventListener('beforeinstallprompt', keep); removeEventListener(KEY, again) }
   }, [show])
   useEffect(() => {
-    if (!['/', '/map', '/feed'].includes(path) || new URLSearchParams(location.search).get('new')) return
+    if (!['/', '/map', '/feed'].includes(path) || /[?&](new|add|id|find)=/.test(location.search)) return
     try { if (localStorage.getItem(KEY) || sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1') } catch { return }
     show(false)
   }, [path, show])

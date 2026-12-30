@@ -51,7 +51,7 @@ export function PushBox({ first, ready, admin = false }: { first: Prefs; ready: 
       {state === 'load' ? <p className="s">확인하는 중이에요…</p> : state === 'ios' ? <><p>아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림을 켤 수 있어요.</p><ol className="s"><li>사파리에서 아래 공유 버튼을 눌러요.</li><li>'홈 화면에 추가'를 눌러요.</li><li>홈 화면의 Ourly를 열고 여기로 다시 와서 켜요.</li></ol><p className="s">iOS 16.4 이상이어야 해요.</p></>
         : state === 'none' ? <p className="s">이 브라우저는 알림을 받을 수 없어요. 크롬이나 삼성 인터넷에서 열어주세요.</p>
         : state === 'denied' ? <p>알림이 막혀 있어요. 휴대폰 설정의 앱 알림에서 Ourly(또는 브라우저) 알림을 허용한 뒤 다시 열어주세요.</p>
-        : !ready && admin ? <><p>알림 서버가 아직 꺼져 있어요. <b>운영자 화면</b>에서 &lsquo;휴대폰 알림 준비하기&rsquo;를 한 번 누르면 모든 회원이 켤 수 있어요.</p><Link className="btn go" href="/admin">운영자 화면 열기</Link></>
+        : !ready && admin ? <><p>알림 서버가 아직 꺼져 있어요. <b>운영자 화면 → 휴대폰 알림</b>에서 &lsquo;휴대폰 알림 준비하기&rsquo;를 한 번 누르면 모든 회원이 켤 수 있어요.</p><Link className="btn go" href="/admin?tab=push">운영자 화면 열기</Link></>
         : !ready ? <p className="s">알림을 준비하고 있어요. 준비되면 여기에서 켤 수 있어요.</p>
         : state === 'off' ? <><p className="s">켜두면 앱을 꺼도 새 소식이 와요. 휴대폰마다 한 번씩 켜주세요.</p><button type="button" className="go" disabled={busy} onClick={on}>{busy ? '잠시만요…' : '알림 켜기'}</button></>
         : <><div className="row"><button type="button" disabled={busy} onClick={test}>시험 알림 받기</button><button type="button" disabled={busy} onClick={off}>이 휴대폰 알림 끄기</button></div>
