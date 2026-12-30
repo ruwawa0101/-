@@ -17,7 +17,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       {q.error && <p className="err" role="alert">로그인을 마치지 못했어요. 다시 해주세요.</p>}
       {q.bye && <p role="status">탈퇴했어요. 그동안 고마웠어요.</p>}
       <LoginForm next={next} review={q.review === '1'} />
-      <p className="s"><a href="/legal/terms">이용약관</a> · <a href="/legal/privacy">개인정보 처리방침</a> · <a href="/delete-account">탈퇴 안내</a></p>
+      <p className="s"><a href="/legal/terms">이용약관</a> · <a href="/legal/privacy">개인정보 처리방침</a> · <a href="/delete-account">탈퇴 안내</a> · <a href="/login?review=1" lang="en">App review</a></p>
     </main>
   )
 }
