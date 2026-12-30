@@ -275,3 +275,5 @@ select:not([multiple]),.choose{appearance:none;-webkit-appearance:none;backgroun
 /* 우리 탭 순서 */
 .order{list-style:none;padding:0;margin:0}.order li{flex-wrap:nowrap;border-top:1px solid var(--line);padding:6px 0}.order .check{flex:1;min-width:0}.order .row{flex:none;gap:6px;flex-wrap:nowrap}.order button{min-width:46px;padding:0}.order button:disabled{opacity:.35}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 세게 밀어도 사진은 한 장씩, 하나씩 보기의 글은 한 개씩 넘어간다. */
+.slides>*,.oneby .post{scroll-snap-stop:always}.slides{touch-action:pan-y pinch-zoom}
