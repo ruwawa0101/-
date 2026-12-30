@@ -8,6 +8,7 @@ import { homeOk } from '@/lib/home'
 import { DAYS, type Plan, type Share } from '@/lib/plan'
 import { Fold } from './Fold'
 import { createClient } from '@/lib/supabase/client'
+import { Choose } from './Choose'
 
 /** 그날 다닌 곳을 코스로 묶어 며칠 뒤에 저절로 공개한다. 달력에서 날짜를 고르면 일정 아래에 나온다. */
 export function DayShare({ day, today, plans, share, linked, rep }: { day: string; today: string; plans: Plan[]; share?: Share; linked: boolean; rep: boolean }) {
@@ -27,7 +28,7 @@ export function DayShare({ day, today, plans, share, linked, rep }: { day: strin
       <p className="s">이날 다닌 곳을 코스로 묶어서, 며칠 뒤에 저절로 공개해요. 그 전에는 {us} 봐요.</p>
       {share?.state === 'short' && <p className="note">공개할 수 있는 장소가 2곳이 안 돼서 공개하지 않았어요.</p>}
       <label>코스 이름<input value={title} maxLength={40} onChange={e => setTitle(e.target.value)} /></label>
-      <div className="row" role="group" aria-label="코스 공개 시점"><button type="button" aria-pressed={after === null} disabled={busy} onClick={() => save(null)}>{us}</button>{can.map(([n, t]) => <button key={n} type="button" aria-pressed={after === n} disabled={busy} onClick={() => save(n)}>{t} 공개</button>)}</div>
+      <Choose show wide label="언제 공개할까요?" value={after} disabled={busy} list={[[null, `공개하지 않기 (${us})`], ...can.map(([n, t]) => [n, `${t} 공개`])] as [number | null, string][]} onPick={save} />
       {changed && <button type="button" className="go" disabled={busy || !title.trim()} onClick={() => save(after)}>이름 저장</button>}
       {say && <p role="status"><b>{say}</b></p>}{!say && after !== null && <p role="status"><b>{korean(addDays(day, after))} 오전 10시에 공개될 예정이에요.</b></p>}{err && <p className="err" role="alert">{err}</p>}
       {after !== null && <><p className="s">장소와 순서만 보여요. 날짜, 시간, 메모, 일정 이름은 보이지 않아요. 하루 전에 알려드리고, 그 전에는 언제든 취소할 수 있어요.{linked && !rep && ' 공개하는 날 대표자에게 승인을 물어봐요.'}</p>

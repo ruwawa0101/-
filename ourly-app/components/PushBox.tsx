@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { errorText } from '@/lib/errors'
 import { b64, bytes, current, turnOff } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
+import { Many } from './Choose'
 
 type Prefs = { us: boolean; social: boolean; days: boolean; news: boolean; quiet: boolean; days_at?: number[] }
 type Key = 'us' | 'social' | 'days' | 'news' | 'quiet'
@@ -54,7 +55,7 @@ export function PushBox({ first, ready, admin = false }: { first: Prefs; ready: 
         : !ready ? <p className="s">알림을 준비하고 있어요. 준비되면 여기에서 켤 수 있어요.</p>
         : state === 'off' ? <><p className="s">켜두면 앱을 꺼도 새 소식이 와요. 휴대폰마다 한 번씩 켜주세요.</p><button type="button" className="go" disabled={busy} onClick={on}>{busy ? '잠시만요…' : '알림 켜기'}</button></>
         : <><div className="row"><button type="button" disabled={busy} onClick={test}>시험 알림 받기</button><button type="button" disabled={busy} onClick={off}>이 휴대폰 알림 끄기</button></div>
-          <ul className="list">{NAMES.map(([k, n, d]) => <li key={k}><span className="x"><b>{n}</b><br /><span className="s">{d}</span></span><button type="button" className="onoff" role="switch" aria-checked={prefs[k]} aria-label={n} disabled={busy} onClick={() => flip(k)}><i /></button></li>)}</ul>{prefs.days && <div className="stack" style={{ gap: 8 }}><b>기념일은 언제 알려드릴까요?</b><div className="row" role="group" aria-label="기념일 알림 시점">{WHEN.map(([n, t]) => <button key={n} type="button" aria-pressed={at.includes(n)} disabled={busy} onClick={() => when(n)}>{t}</button>)}</div></div>}</>}
+          <ul className="list">{NAMES.map(([k, n, d]) => <li key={k}><span className="x"><b>{n}</b><br /><span className="s">{d}</span></span><button type="button" className="onoff" role="switch" aria-checked={prefs[k]} aria-label={n} disabled={busy} onClick={() => flip(k)}><i /></button></li>)}</ul>{prefs.days && <div className="stack" style={{ gap: 8 }}><b>기념일은 언제 알려드릴까요?</b><Many label="기념일 알림 시점" value={at} disabled={busy} list={WHEN as readonly (readonly [number, string])[]} onPick={v => when(v.find(n => !at.includes(n)) ?? at.find(n => !v.includes(n))!)} /></div>}</>}
     </section>
   )
 }

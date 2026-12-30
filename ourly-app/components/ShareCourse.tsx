@@ -7,11 +7,12 @@ import type { Course } from '@/lib/course'
 import { homeOk } from '@/lib/home'
 import { errorText } from '@/lib/errors'
 import { createClient } from '@/lib/supabase/client'
+import { Many } from './Choose'
 
 /** 다녀온 코스를 모두에게 공개한다. 다녀온 날짜는 보이지 않는다. */
 export function ShareCourse({ c, linked, busy, act }: { c: Course; linked: boolean; busy: boolean; act: (f: () => Promise<State>, then?: () => void) => void }) {
   const router = useRouter(), [memo, setMemo] = useState(c.memo), [open, setOpen] = useState(false), [cost, setCost] = useState(c.cost === null ? '' : String(c.cost)), [vibes, setVibes] = useState(c.vibes), [info, setInfo] = useState(false)
-  const pick = <div className="stack" style={{ gap: 8 }}><label>둘이 쓴 돈 (만 원, 선택)<input type="number" inputMode="numeric" min={0} max={500} value={cost} onChange={e => setCost(e.target.value)} placeholder="예: 6" /></label><b>분위기 <span className="s">{vibes.length}/3</span></b><div className="row" role="group" aria-label="분위기">{VIBES.map(v => <button key={v} type="button" aria-pressed={vibes.includes(v)} disabled={!vibes.includes(v) && vibes.length >= 3} onClick={() => setVibes(vibes.includes(v) ? vibes.filter(x => x !== v) : [...vibes, v])}>{v}</button>)}</div></div>
+  const pick = <div className="stack" style={{ gap: 8 }}><label>둘이 쓴 돈 (만 원, 선택)<input type="number" inputMode="numeric" min={0} max={500} value={cost} onChange={e => setCost(e.target.value)} placeholder="예: 6" /></label><b>분위기 <span className="s">{vibes.length}/3</span></b><Many label="분위기" max={3} value={vibes} list={VIBES.map(v => [v, v] as [string, string])} onPick={setVibes} /></div>
   const keep = async () => { const { error } = await createClient().rpc('set_course_info', { course: c.id, cost: cost.trim() ? Math.round(+cost) : null, vibes }); return error ? errorText(error) : '' }
   const run = (name: string, args: object, text: string) => act(async () => { if (args && 'memo' in args) { const e = await keep(); if (e) return { error: e } } const { data, error } = await createClient().rpc(name, { course: c.id, ...args }); return error ? { error: errorText(error) } : { ok: data === 'waiting' ? '대표자가 승인하면 모두에게 보여요.' : text } }, () => { setOpen(false); router.refresh() })
   if (c.can_ok) return <section className="note stack"><p>이 코스를 모두에게 공개해도 될까요?</p>{c.memo && <p className="s">“{c.memo}”</p>}<div className="row"><button type="button" className="go" disabled={busy} onClick={() => run('answer_course', { agree: true }, '모두에게 공개했어요.')}>승인</button><button type="button" disabled={busy} onClick={() => run('answer_course', { agree: false }, '공개하지 않기로 했어요.')}>거절</button></div></section>

@@ -6,6 +6,7 @@ import { errorText } from '@/lib/errors'
 import { SIDO, sidoOf } from '@/lib/recent'
 import { createClient } from '@/lib/supabase/client'
 import { Mark } from './Mark'
+import { Many } from './Choose'
 
 /** 지금 우리는, 사는 동네 */
 export function AboutBox({ linked }: { linked: boolean }) {
@@ -17,7 +18,7 @@ export function AboutBox({ linked }: { linked: boolean }) {
   const save = () => start(async () => { const { error } = await db.rpc('set_about', a); if (error) { setErr(errorText(error)); return } setErr(''); setSay('저장했어요.'); router.refresh() })
   return (
     <section className="card" id="about"><h2>지금 {linked ? '우리는' : '나는'}</h2><p className="s">3개까지 고를 수 있어요.</p>
-      <div className="row" role="group" aria-label="소개 고르기">{TYPES.filter(t => linked || !/우리|부부|결혼/.test(t)).map(t => { const on = a.types.includes(t); return <button key={t} type="button" aria-pressed={on} disabled={!on && a.types.length >= 3} onClick={() => set({ types: on ? a.types.filter(x => x !== t) : [...a.types, t] })}>{t}</button> })}</div>
+      <Many label="소개 고르기" max={3} value={a.types} list={TYPES.filter(t => linked || !/우리|부부|결혼/.test(t)).map(t => [t, t] as [string, string])} onPick={types => set({ types })} />
       <b>사는 동네 <span className="s">(선택, 2곳까지)</span></b>
       {a.towns.length > 0 && <div className="row">{a.towns.map(t => <button key={t} type="button" aria-label={`${t} 빼기`} onClick={() => set({ towns: a.towns.filter(x => x !== t) })}>{t} ×</button>)}</div>}
       {a.towns.length < 2 && <div className="two"><label>시·도<select value={sido} onChange={e => setSido(e.target.value)}><option value="">골라주세요</option>{SIDO.map(s => <option key={s}>{s}</option>)}</select></label><label>시·군·구<select value="" disabled={!sido} onChange={e => add(e.target.value)}><option value="">골라주세요</option>{sido && <option value={sido}>{sido} 전체</option>}{all.filter(t => sidoOf(t) === sido).map(t => <option key={t} value={t}>{t.split(' ').slice(1).join(' ')}</option>)}</select></label></div>}

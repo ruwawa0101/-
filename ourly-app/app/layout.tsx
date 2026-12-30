@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="ko" suppressHydrationWarning>
       <head>
         {/* 화면이 그려지기 전에 고른 밝기를 칠해 번쩍이지 않게 한다. */}
-        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('ourly-tone');if(t==='light'||t==='dark')document.documentElement.dataset.tone=t}catch(e){}try{if(!sessionStorage.getItem('ourly-on')){sessionStorage.setItem('ourly-on','1');var f=localStorage.getItem('ourly-first');if(location.pathname==='/'&&!location.search&&(f==='/map'||f==='/feed'))location.replace(f)}}catch(e){}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('ourly-tone');if(t==='light'||t==='dark')document.documentElement.dataset.tone=t;var k=localStorage.getItem('ourly-skin');if(k)document.documentElement.dataset.skin=k}catch(e){}try{if(!sessionStorage.getItem('ourly-on')){sessionStorage.setItem('ourly-on','1');var f=localStorage.getItem('ourly-first');if(location.pathname==='/'&&!location.search&&(f==='/map'||f==='/feed'))location.replace(f)}}catch(e){}" }} />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" />
       </head>

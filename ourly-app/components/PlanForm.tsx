@@ -8,6 +8,7 @@ import { nextAt, reminds, type Plan } from '@/lib/plan'
 import { current } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
 import { AddSpot } from './AddSpot'
+import { Many } from './Choose'
 
 type Spot = { id: string; name: string }
 type Props = { now?: Plan; follow?: Plan; day: string; at: Spot | null; today: string; ours: Spot[]; linked: boolean; onClose: () => void; onSaved: (text: string, day: string) => void }
@@ -37,7 +38,7 @@ export function PlanForm({ now, follow, day: first, at, today, ours, linked, onC
       {spot ? <div className="row sp" style={{ flexWrap: 'nowrap' }}><p><span className="s">장소</span><br /><b>{spot.name}</b></p><button type="button" style={{ flex: 'none' }} onClick={() => setSpot(null)}>빼기</button></div>
         : adding ? <AddSpot name={q.trim()} linked={linked} onUse={s => { setSpot(s); setAdding(false); setQ('') }} onClose={() => setAdding(false)} /> : <><label>장소 (선택)<input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름으로 찾기" /></label><div className="row">{(q.trim() ? found : ours.slice(0, 6)).map(p => <button key={p.id} type="button" onClick={() => { setSpot({ id: p.id, name: p.name }); setQ('') }}>{p.name}</button>)}</div><button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setAdding(true)}>찾는 곳이 없나요? 주소로 넣기</button></>}
       <label>메모 (선택)<input value={memo} maxLength={200} onChange={e => setMemo(e.target.value)} placeholder="예: 6시까지 성수역 3번 출구" /></label>
-      <div className="stack" style={{ gap: 8 }}><b>언제 알려드릴까요?</b><div className="row" role="group" aria-label="일정 알림">{chips.map(c => <button key={c.n} type="button" aria-pressed={remind.includes(c.n)} onClick={() => setRemind(l => l.includes(c.n) ? l.filter(x => x !== c.n) : [...l, c.n])}>{c.name}</button>)}</div>
+      <div className="stack" style={{ gap: 8 }}><b>언제 알려드릴까요?</b><Many label="일정 알림" none="알리지 않음" value={remind.filter(n => chips.some(c => c.n === n))} list={chips.map(c => [c.n, c.name] as [number, string])} onPick={setRemind} />
         <p className="s">{time ? '정한 시간에 맞춰 알려드려요.' : '시간을 비우면 아침 9시에 알려드려요.'}{linked && ' 둘 다 받아요.'}</p>
         {off && <p className="note">이 휴대폰은 알림이 꺼져 있어요. <Link href="/settings#push">알림 켜기</Link></p>}</div>
       {err && <p className="err" role="alert">{err}</p>}

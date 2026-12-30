@@ -44,7 +44,7 @@ export function CourseView({ courses, open, adding, linked, today, fresh, pub = 
   const plan = courses.filter(c => !c.done_on), past = courses.filter(c => c.done_on), list = tab === 'plan' ? plan : past
   return (
     <>
-      {!held && <div className="tabs" role="group" aria-label="코스"><button type="button" aria-pressed={view === 'ours'} onClick={() => setView('ours')}>{linked ? '우리' : '내'} 코스</button><button type="button" aria-pressed={view === 'hot'} onClick={() => setView('hot')}>인기 코스</button></div>}
+      {!held && <div className="seg" role="group" aria-label="코스"><button type="button" aria-pressed={view === 'ours'} onClick={() => setView('ours')}>{linked ? '우리' : '내'} 코스</button><button type="button" aria-pressed={view === 'hot'} onClick={() => setView('hot')}>인기 코스</button></div>}
       {!held && view === 'hot' ? <PublicCourses open={pub} onCopied={id => { router.refresh(); setView('ours'); setTab('plan'); setSel(id); setSay({ ok: '내 코스에 담았어요. 날짜를 정해보세요.' }); scrollTo(0, 0) }} /> : <>
       {held && <section className="note stack"><p><b>{held.name}</b> 어느 코스에 담을까요?</p>
         {plan.map(c => { const why = c.stops.some(s => s.id === held.id) ? '이미 담겨 있어요' : c.stops.length >= MAX_STOPS ? `${MAX_STOPS}곳이 다 찼어요` : ''; return <button type="button" key={c.id} disabled={!!why} onClick={() => edit(from(c, [held]))}>{c.title}{why && ` · ${why}`}</button> })}
@@ -52,7 +52,7 @@ export function CourseView({ courses, open, adding, linked, today, fresh, pub = 
       {say.ok && <p className="s" role="status">{say.ok}</p>}
       {!held && <button type="button" className="go" onClick={() => edit({ title: '', date: '', stops: [] })}>새 코스 짜기</button>}
       <section className="card">
-        <div className="row"><button type="button" aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>갈 코스 {plan.length}</button><button type="button" aria-pressed={tab === 'done'} onClick={() => setTab('done')}>다녀온 코스 {past.length}</button></div>
+        <div className="seg" role="group" aria-label="코스 목록"><button type="button" aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>갈 코스 {plan.length}</button><button type="button" aria-pressed={tab === 'done'} onClick={() => setTab('done')}>다녀온 코스 {past.length}</button></div>
         {list.length ? <ul className="places">{list.map(c => <li key={c.id}><button type="button" onClick={() => { setSel(c.id); setSay({}); scrollTo(0, 0) }}><span><b>{c.title}</b>{(c.waiting || c.is_public) && <> <span className="tag">{c.waiting ? '승인 기다리는 중' : '공개 중'}</span></>}<br /><span className="s">{when(c, today)} · {summary(c.stops)}</span><br /><span className="s">{c.stops.map(s => s.name).join(' → ')}</span></span></button></li>)}</ul>
           : <p className="s">{tab === 'plan' ? `가고 싶은 곳을 이어 첫 코스를 짜보세요.${linked ? ' 만든 코스는 둘이 함께 보고 고칠 수 있어요.' : ''}` : '다녀온 코스가 여기에 모여요.'}</p>}
       </section></>}

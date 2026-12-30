@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { CatIcon } from './CatIcon'
 import { useKinds } from './Kinds'
 import { tone } from '@/lib/kinds'
+import { Choose } from './Choose'
 
 type Row = { id: string; name: string; category: string; address: string; rank: number; teams: number; likes: number; stars: number | null; photo: string | null }
 /** 피드에 많이 올라온 장소. 전체를 고르면 카테고리마다 3곳씩 보여준다. */
@@ -22,8 +23,7 @@ export function PlaceRanks({ first }: { first: string }) {
   const groups = kind ? [] : shown.filter(k => list?.some(r => r.category === k.key))
   return (
     <>
-      <div className="chips" role="group" aria-label="카테고리">{['', ...shown.map(k => k.key)].map(c => <button key={c} type="button" aria-pressed={kind === c} onClick={() => setKind(c)}>{c ? of(c).label : '전체'}</button>)}</div>
-      <div className="row sp"><span className="row">{([[false, '모든 기간'], [true, '이번 달']] as const).map(([v, n]) => <button key={n} type="button" aria-pressed={month === v} onClick={() => setMonth(v)}>{n}</button>)}</span><select aria-label="지역" style={{ width: 'auto' }} value={region} onChange={e => setRegion(e.target.value)}><option value="">전국</option>{SIDO.map(s => <option key={s}>{s}</option>)}</select></div>
+      <div className="bar2"><Choose filter label="카테고리" value={kind} list={[['', '모든 종류'], ...shown.map(k => [k.key, k.label] as [string, string])]} onPick={setKind} /><Choose filter label="기간" value={month} list={[[false, '모든 기간'], [true, '이번 달']]} onPick={setMonth} /><Choose filter label="지역" value={region} list={[['', '전국'], ...SIDO.map(s => [s, s] as [string, string])]} onPick={setRegion} /></div>
       {err && <p className="err" role="alert">{err}</p>}
       {!list ? <p className="s">불러오는 중이에요…</p> : !list.length ? <section className="card"><p>{month ? '이번 달에는' : '아직'} 순위에 오른 {kind ? `${of(kind).label} ` : ''}장소가 없어요.</p><p className="s">피드 글에 장소를 넣고 모두에게 공개하면 순위에 들어가요.</p><Link className="btn go" href="/feed?new=1">첫 주인공 되기</Link></section>
         : kind ? <section className="card"><h2>{of(kind).label} 순위</h2>{rows(list)}</section>

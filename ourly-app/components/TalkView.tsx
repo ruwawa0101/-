@@ -10,6 +10,7 @@ import { Avatar } from './Avatar'
 import { Flag } from './Flag'
 import { TalkForm } from './TalkForm'
 import { Anon, TalkNotes } from './TalkNotes'
+import { Choose } from './Choose'
 
 type Which = 'new' | 'hot' | 'mine'
 /** 커뮤니티. 물어보는 글을 올리고, 고르고, 댓글을 단다. */
@@ -44,9 +45,7 @@ export function TalkView({ first, one, fresh }: { first: Talk[]; one: Talk | nul
   )
   return (
     <>
-      <button type="button" className="go" onClick={() => { setSay(''); setWriting(true) }}>물어보기</button>
-      <div className="row" role="group" aria-label="순서">{([['new', '최신'], ['hot', '인기'], ['mine', '내 글']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={which === k} onClick={() => pick(k, topic)}>{n}</button>)}</div>
-      <div className="row" role="group" aria-label="주제"><button type="button" aria-pressed={!topic} onClick={() => pick(which, '')}>전체</button>{(Object.keys(TOPICS) as Topic[]).map(k => <button key={k} type="button" aria-pressed={topic === k} onClick={() => pick(which, k)}>{TOPICS[k]}</button>)}</div>
+      <div className="bar2"><Choose label="순서" value={which} list={[['new', '최신순'], ['hot', '인기순'], ['mine', '내 글']] as const} onPick={k => pick(k, topic)} /><Choose filter label="주제" value={topic} list={[['', '모든 주제'], ...Object.entries(TOPICS)] as [Topic | '', string][]} onPick={k => pick(which, k)} /><button type="button" className="go" onClick={() => { setSay(''); setWriting(true) }}>물어보기</button></div>
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
       {list.map(t => <article key={t.id} className="card tk">{head(t)}<h2><button type="button" onClick={() => { setSel(t); setSay(''); scrollTo(0, 0) }}>{t.title}</button></h2>{t.body && <p className="body cut">{t.body}</p>}{poll(t)}<button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => { setSel(t); setSay(''); scrollTo(0, 0) }}>댓글 {t.notes}</button></article>)}
       {!list.length && !busy && <p className="s">{which === 'mine' ? '아직 쓴 글이 없어요.' : '아직 글이 없어요. 첫 질문을 올려보세요.'}</p>}

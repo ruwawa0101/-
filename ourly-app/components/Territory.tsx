@@ -39,7 +39,7 @@ export function Territory({ map, linked }: { map: Spot[]; linked: boolean }) {
   return (
     <Urls value={urls}>
       <p>동네마다 점수가 가장 높은 회원이 지도를 차지해요. 점수는 초기화되지 않고 계속 쌓여요.</p>
-      <div className="row"><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>점령 지도</button><button type="button" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 기록</button></div>
+      <div className="seg" role="group" aria-label="점령"><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>점령 지도</button><button type="button" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 기록</button></div>
       {err && <p className="err" role="alert">{err}</p>}
       {view === 'map' ? <>
         <KoreaMap label="점령 지도" sel={sel} fill={r => paint(at(r))} onPick={setSel} mark={r => { const o = at(r); return o && <><Mark n={o.mark} /><Face t={o} /></> }} />
@@ -50,7 +50,7 @@ export function Territory({ map, linked }: { map: Spot[]; linked: boolean }) {
             {now.owner ? <div className="row" style={{ flexWrap: 'nowrap' }}><Go t={now.owner}><Face t={now.owner} /></Go><p><Go t={now.owner}><b>{now.owner.name}</b></Go> <Badge n={now.owner.tier} /> <span className="tag">점령 중</span><br /><span className="s">{now.since && `${now.owner.ours ? korean(day(now.since)) : monthOf(day(now.since))}부터`} · {now.top}점</span></p></div> : <p className="s">아직 주인이 없어요. 다녀온 곳을 하나만 올려도 바로 차지해요!</p>}
             <p className="s">{now.owner?.ours ? '지금 이 지역을 점령하고 있어요!' : now.owner ? `${now.mine ? `내 점수는 ${now.mine.score}점이에요. ` : ''}${now.top}점보다 높아지면 점령해요. 새로운 곳 ${need(now.top, now.mine?.score ?? 0)}곳이면 돼요.` : ''}</p>
             <Link className="btn" href="/map">장소에서 방문 인증하기</Link><Link className="btn go" href="/feed?new=1">다녀온 곳 피드에 올리기</Link></section>}
-          <div className="row">{([['ranks', '순위'], ['month', '이번 달 활약'], ['log', '점령 이력']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
+          <div className="seg" role="group" aria-label="순위 보기">{([['ranks', '순위'], ['month', '이번 달 활약'], ['log', '점령 이력']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
           {tab === 'log' ? now.log.length ? <ul className="list">{now.log.map((l, i) => <li key={i}><Go t={l}><Face t={l} /></Go><span className="x"><Go t={l}><b>{l.name}</b></Go><br /><span className="s">{l.ours ? korean(day(l.at)) : monthOf(day(l.at))}에 {sel === '전체' ? `${l.region}을(를) ` : ''}점령했어요</span></span></li>)}</ul> : <p className="s">아직 이력이 없어요.</p>
             : now[tab].length ? <ol className="list rank">{now[tab].map((t, i) => <li key={i}><span className="n">{t.rank}</span><Go t={t}><Face t={t} /></Go><span className="x"><Go t={t}><b>{t.name}</b></Go> <Badge n={t.tier} /> <span className="s">{who(t)}</span>{'holds' in t && Boolean(t.holds) && <> <span className="tag">점령 중</span></>}<span className="bar"><i style={{ width: `${t.score / now[tab][0].score * 100}%`, background: paint(t) }} /></span></span><b>{t.score}점</b></li>)}</ol> : <p className="s">{tab === 'month' ? '이번 달에 쌓은 점수가 아직 없어요.' : '아직 점수를 얻은 회원이 없어요.'}</p>}
           {tab === 'month' && <p className="s">매달 1일에 새로 세고, 점령에는 영향을 주지 않아요.</p>}

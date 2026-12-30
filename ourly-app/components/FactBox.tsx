@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { errorText } from '@/lib/errors'
 import { NO_FACTS, PRICES, tags, type Facts } from '@/lib/facts'
 import { createClient } from '@/lib/supabase/client'
+import { Choose } from './Choose'
 
 /** 장소 특징을 보여주고, 다녀온 사람이 알려줄 수 있다. */
 export function FactBox({ place, all, onSaved }: { place: string; all?: Facts; onSaved: () => void }) {
   const db = useMemo(() => createClient(), []), [mine, setMine] = useState<Facts | null>(null), [open, setOpen] = useState(false), [say, setSay] = useState(''), [err, setErr] = useState(''), [busy, start] = useTransition(), list = tags(all)
   useEffect(() => { if (open && !mine) db.rpc('my_facts', { place }).then(({ data }) => setMine((data as Facts | null) ?? NO_FACTS)) }, [db, open, mine, place])
   const set = (x: Partial<Facts>) => setMine(m => ({ ...(m ?? NO_FACTS), ...x }))
-  const pick = <K extends 'room' | 'price' | 'park' | 'pet'>(name: string, k: K, opts: [Facts[K], string][]) => <div className="stack" style={{ gap: 6 }}><b>{name}</b><div className="row" role="group" aria-label={name}>{opts.map(([v, t]) => <button key={t} type="button" aria-pressed={mine?.[k] === v} onClick={() => set({ [k]: mine?.[k] === v ? null : v } as Partial<Facts>)}>{t}</button>)}</div></div>
+  const pick = <K extends 'room' | 'price' | 'park' | 'pet'>(name: string, k: K, opts: [Facts[K], string][]) => <Choose show wide label={name} value={mine?.[k] ?? null} list={[[null, '잘 모르겠어요'], ...opts] as [Facts[K] | null, string][]} onPick={v => set({ [k]: v } as Partial<Facts>)} />
   const save = () => start(async () => { const { error } = await db.rpc('set_facts', { place, room: mine!.room, price: mine!.price, park: mine!.park, pet: mine!.pet }); if (error) { setErr(errorText(error)); return } setErr(''); setOpen(false); setSay('알려줘서 고마워요!'); onSaved() })
   return (
     <div className="stack" style={{ gap: 8 }}>

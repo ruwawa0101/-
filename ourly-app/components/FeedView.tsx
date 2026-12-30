@@ -119,7 +119,7 @@ export function FeedView({ us, rep, ours, days, dates, spots = 0, fans, today, f
   const one = sel && [...posts ?? [], ...cal?.list ?? []].find(p => p.id === sel)
   return (
     <>
-      {tab !== 'member' && <div className="tabs" role="group" aria-label="피드">{([['us', linked ? '우리' : '나'], ['all', '모두'], ['follow', '팔로우'], ['saved', '저장']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}>{n}</button>)}</div>}
+      {tab !== 'member' && <div className="seg" role="group" aria-label="피드">{([['us', linked ? '우리' : '나'], ['all', '모두'], ['follow', '팔로우'], ['saved', '저장']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => pick(k)}>{n}</button>)}</div>}
       {(tab === 'all' || tab === 'follow') && !sel && <div className={tab === 'all' ? 'three' : ''}>{tab === 'all' && <><Link className="btn" href="/ranks">장소 순위</Link><Link className="btn" href="/videos">영상</Link></>}<Link className="btn" href="/people">회원 찾기</Link></div>}
       {tab === 'all' && !sel && <TagBar tag={tag} onPick={setTag} />}
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}

@@ -19,6 +19,7 @@ import { BucketCard, type Us } from './BucketCard'
 import { useKinds } from './Kinds'
 import { PostNotes } from './PostNotes'
 import { ReviewBox } from './ReviewBox'
+import { Choose } from './Choose'
 
 const pinHtml = (p: Place, on: boolean, c: string) => {
   const badge = p.visited_on ? '<circle cx="25" cy="7" r="7" fill="#fff"/><path d="M21.500 7l2.500 2.500 4.500-5" fill="none" stroke="#2f7a4b" stroke-width="2.500" stroke-linecap="round"/>' : p.saved ? '<circle cx="25" cy="7" r="7" fill="#fff"/><path d="M25 11c-3.500-2.500-4.500-4-4-5.500.6-1.700 3-1.900 4 0 1-1.900 3.400-1.700 4 0 .5 1.500-.5 3-4 5.500z" fill="#cf3d68"/>' : ''
@@ -160,8 +161,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   return (
     <>
       <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름이나 주소로 찾기" aria-label="장소와 주소 검색" maxLength={60} autoFocus={findAt} />
-      <div className="chips" role="group" aria-label="종류">{['', ...kinds.map(k => k.key)].map(c => <button key={c} type="button" aria-pressed={kind === c} onClick={() => setKind(c)}>{c ? of(c).label : '전체'}</button>)}</div>
-      {!adding && <div className="row"><button type="button" aria-expanded={opened} onClick={() => setOpened(!opened)}>골라보기{many > 0 && ` ${many}`} {opened ? '▲' : '▼'}</button>{many > 0 && <button type="button" className="link" onClick={() => setF(NO_FILTER)}>모두 지우기</button>}</div>}
+      <div className="bar2"><Choose filter label="종류" value={kind} list={[['', '모든 종류'], ...kinds.map(k => [k.key, k.label] as [string, string])]} onPick={setKind} />{!adding && <button type="button" className={`choose${many ? ' on' : ''}`} aria-expanded={opened} onClick={() => setOpened(!opened)}>골라보기{many > 0 && ` ${many}`}</button>}{!adding && many > 0 && <button type="button" className="link" onClick={() => setF(NO_FILTER)}>모두 지우기</button>}</div>
       {!adding && opened && <section className="card fil" aria-label="골라보기">
         <label>방문<select value={f.been} onChange={e => set({ been: e.target.value as Filter['been'] })}><option value="">전체</option><option value="no">안 가본 곳</option><option value="yes">가본 곳</option><option value="saved">저장한 곳</option></select></label>
         <label>별점<select value={f.star} onChange={e => set({ star: +e.target.value as Filter['star'] })}><option value={0}>전체</option><option value={3}>3점 이상</option><option value={4}>4점 이상</option><option value={4.5}>4.5점 이상</option></select></label>
@@ -189,9 +189,8 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
           <ReviewBox key={`r${pick.id}${pick.is_public}`} place={pick} rep={rep} linked={linked} today={today} onSaved={day => { setPick(p => p && { ...p, visited_on: p.visited_on ?? day }); reload(); router.refresh() }} /><PostNotes key={`p${pick.id}`} place={pick.id} title="피드에서 온 후기" /></>}
       {!adding && !pick && !found && addr && <><div className="row sp"><p><span className="s">찾은 주소</span><br /><b>{addr}</b></p><button type="button" onClick={() => setAddr('')}>닫기</button></div><PostNotes key={addr} q={addr} title="이 주소의 피드 후기" /></>}
       {!adding && <section className="card">
-        <div className="row sp">{found ? <h2>검색 결과</h2> : <div className="row"><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')} disabled={ready !== 'ok'}>지도에 보이는 곳</button><button type="button" aria-pressed={view === 'ours'} onClick={() => setView('ours')}>{linked ? '우리 장소' : '내 장소'}</button></div>}
-          <button type="button" className="go" disabled={ready !== 'ok'} onClick={() => { setAdding(true); setPick(null); setSay({}); setQ('') }}>장소 추가</button></div>
-        {!found && view === 'map' && <label className="check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />주변 가게도 보기</label>}
+        {found ? <h2>검색 결과</h2> : <div className="seg" role="group" aria-label="목록"><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')} disabled={ready !== 'ok'}>지도에 보이는 곳</button><button type="button" aria-pressed={view === 'ours'} onClick={() => setView('ours')}>{linked ? '우리 장소' : '내 장소'}</button></div>}
+        <div className="row sp" style={{ flexWrap: 'nowrap' }}>{!found && view === 'map' ? <label className="check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />주변 가게도 보기</label> : <span />}<button type="button" style={{ flex: 'none' }} disabled={ready !== 'ok'} onClick={() => { setAdding(true); setPick(null); setSay({}); setQ('') }}>+ 장소 추가</button></div>
         {found && spots.length > 0 && <div className="stack note" style={{ gap: 8 }}><b>{spots[0].exact ? '이 주소로 볼까요?' : '비슷한 주소예요'}</b>{spots.map(s => <button key={s.address} type="button" onClick={() => move(s)}>{s.address}</button>)}</div>}
         {list.length ? <ul className="places">{list.slice(0, 60).map(p => <li key={p.id}><button type="button" onClick={() => go(p)}><span className="dot" style={{ background: of(p.category).color }} /><span><b>{p.name}</b> {star(p)}<br /><span className="s">{[f.sort === 'near' && at && distance(meters(at, p)), of(p.category).label, p.address, status(p)].filter(Boolean).join(' · ')}</span></span></button></li>)}</ul>
           : <p className="s">{many ? '고른 조건에 맞는 곳이 없어요. 조건을 줄이거나 지도를 옮겨보세요.' : found ? '찾는 장소가 없어요. 지도에서 직접 추가할 수 있어요.' : view === 'ours' ? '아직 저장한 장소가 없어요.' : every ? '이 주변에는 아직 장소가 없어요.' : '이 주변에는 아직 등록된 곳이 없어요. 가고 싶은 곳을 검색해 저장하거나 직접 추가해보세요.'}</p>}
@@ -213,7 +212,7 @@ function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, c
   return (
     <section className="card" aria-label={p.name}>
       <div className="row sp" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><div><h2>{p.name}</h2><p className="s">{[of(p.category).label, p.address].filter(Boolean).join(' · ')}</p></div><button type="button" className="link" onClick={close}>닫기</button></div>
-      {canKind && (kinding ? <div className="row" role="group" aria-label="종류 바꾸기">{kinds.map(k => <button key={k.key} type="button" aria-pressed={p.category === k.key} disabled={busy} onClick={() => { setKinding(false); if (k.key !== p.category) act(() => changeKind(p.id, k.key), x => ({ ...x, category: k.key })) }}>{k.label}</button>)}</div> : <button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setKinding(true)}>카테고리 바꾸기</button>)}
+      {canKind && (kinding ? <Choose show wide label="카테고리 바꾸기" value={p.category} disabled={busy} list={kinds.map(k => [k.key, k.label] as [string, string])} onPick={k => { setKinding(false); if (k !== p.category) act(() => changeKind(p.id, k), x => ({ ...x, category: k })) }} /> : <button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setKinding(true)}>카테고리 바꾸기</button>)}
       <div className="row">{status(p) && <span className="tag">{status(p)}</span>}{p.ends_on && <span className="tag">{p.ends_on.replaceAll('-', '.')}까지</span>}</div>
       <PlacePhotos place={p.id} name={p.name} />
       <FactBox place={p.id} all={facts} onSaved={reFacts} />

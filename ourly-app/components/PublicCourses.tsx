@@ -15,6 +15,7 @@ import { legText } from '@/lib/travel'
 import { CourseMap } from './CourseMap'
 import { Flag } from './Flag'
 import { useKinds } from './Kinds'
+import { Choose } from './Choose'
 
 type Review = { id: string; author: string; mine: boolean; ours: boolean; nickname: string; character_key: string; stars: number; body: string; hidden: boolean; created_at: string }
 const HEART = 'M12 20.500C5.500 15.500 3 12.300 3 8.700 3 6 5 4 7.500 4 9.400 4 11 5 12 6.800 13 5 14.600 4 16.500 4 19 4 21 6 21 8.700c0 3.600-2.500 6.800-9 11.800Z'
@@ -52,8 +53,7 @@ export function PublicCourses({ open, onCopied }: { open: string; onCopied: (id:
   return (
     <>
       {say && <p role="status"><b>{say}</b></p>}{err && <p className="err" role="alert">{err}</p>}
-      <div className="row sp"><span className="row">{([['hot', '인기순'], ['new', '최신순'], ['cheap', '예산 낮은 순']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{n}</button>)}</span><select aria-label="지역" style={{ width: 'auto' }} value={region} onChange={e => setRegion(e.target.value)}><option value="">전국</option>{SIDO.map(s => <option key={s}>{s}</option>)}</select></div>
-      <div className="chips" role="group" aria-label="분위기">{VIBES.map(v => <button key={v} type="button" aria-pressed={vibe === v} onClick={() => setVibe(vibe === v ? '' : v)}>{v}</button>)}</div>
+      <div className="bar2"><Choose label="순서" value={sort} list={[['hot', '인기순'], ['new', '최신순'], ['cheap', '예산 낮은 순']] as const} onPick={setSort} /><Choose filter label="분위기" value={vibe} list={[['', '모든 분위기'], ...VIBES.map(v => [v, v] as [string, string])]} onPick={setVibe} /><Choose filter label="지역" value={region} list={[['', '전국'], ...SIDO.map(s => [s, s] as [string, string])]} onPick={setRegion} /></div>
       {!list ? <p className="s">불러오는 중이에요…</p> : list.length ? <ol className="crank">{list.map((c, i) => <li key={c.id} className="card">
         <button type="button" className="nm" onClick={() => { setSel(c); setSay(''); scrollTo(0, 0) }}>{sort === 'hot' && <span className="n">{i + 1}</span>}<span style={{ flex: 1, textAlign: 'left' }}><b>{c.title}{c.picked && <> <span className="tag">추천</span></>}</b><span className="s">{name(c)} <Badge n={c.tier} size={16} /> · {[ [...new Set(c.stops.map(s => sidoOf(s.address)).filter(Boolean))].join('·'), `${c.stops.length}곳`].filter(Boolean).join(' · ')}</span><span className="s">{c.stops.map(s => s.name).join(' → ')}</span></span></button>
         <div className="row">{heart(c)}<span className="s">{[won(c.cost), ...c.vibes, c.average && `★ ${c.average} (${c.reviews})`, c.copies > 0 && `담아 간 회원 ${c.copies}명`].filter(Boolean).join(' · ')}</span></div></li>)}</ol>
