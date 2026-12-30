@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -1017,4 +1017,34 @@ test('데이트 일정: 둘이 함께 쓰고, 정한 때 한 번만 알린다. �
   await plan('일정가', '새', null, q1); await sys("delete from private.day_shares"); await as('일정가', "select set_share($1, 30, '곧')", [d])
   // 연결을 끊으면 예약도 풀린다
   await put('일정가', soon); await sys("update couples set status = 'ended' where id = $1", [cid]); assert.deepEqual([(await mine('일정가')).is_public, (await mine('일정가')).o], [false, null]); assert.equal(+val(await sys('select count(*) from private.day_shares where couple_id = $1', [cid])), 0)
+})
+
+test('커뮤니티: 투표와 댓글, 익명은 상대방에게도 새지 않는다', async () => {
+  const ks = ['톡가', '톡나', '톡다', '톡라', '톡마']
+  for (const [i, k] of ks.entries()) { U[k] = `00000000-0000-4000-8000-00000000330${i}`; await sys('insert into auth.users values ($1)', [U[k]]); await as(k, 'insert into profiles (id, nickname) values ($1, $2)', [U[k], k]) }
+  const cid = val(await as('톡가', 'select create_couple()')); await sys('insert into couple_members (couple_id, user_id) values ($1, $2)', [cid, U['톡나']]); await sys("update couples set status = 'active', rep_id = $2 where id = $1", [cid, U['톡가']])
+  const list = async (k, a = '') => val(await as(k, `select talks(${a})`)), one = async (k, i) => (await list(k, `one => '${i}'`))[0], al = async (k, ...kinds) => val(await as(k, 'select alerts()')).list.filter(x => kinds.includes(x.kind)), leak = (x, k) => JSON.stringify(x).includes(U[k]) || JSON.stringify(x).includes(k)
+  const gift = val(await as('톡가', "select save_talk('gift', ' 100일 선물  뭐가 좋을까요? ', '고민이에요', true, array['반지', '향수', '', '편지'], 3)")), open = val(await as('톡가', "select save_talk('free', '이름 밝힌 글')"))
+  const g = await one('톡나', gift); assert.deepEqual([g.title, g.options, g.author, g.anon, g.mine, g.counts, g.votes, g.my], ['100일 선물 뭐가 좋을까요?', ['반지', '향수', '편지'], null, true, false, null, 0, null]); assert.ok(!leak(g, '톡가')); assert.equal((await one('톡나', open)).author.nickname, '톡가'); assert.equal((await one('톡가', gift)).mine, true)
+  // 투표: 고르기 전에는 결과가 없고, 바꾸고 취소할 수 있다
+  await as('톡나', 'select vote_talk($1, 1)', [gift]); await as('톡다', 'select vote_talk($1, 2)', [gift]); await as('톡나', 'select vote_talk($1, 2)', [gift]); assert.deepEqual([(await one('톡나', gift)).counts, (await one('톡나', gift)).my, (await one('톡라', gift)).counts, (await one('톡라', gift)).votes], [[0, 2, 0], 2, null, 2]); await as('톡나', 'select vote_talk($1, 2)', [gift]); assert.equal((await one('톡나', gift)).my, null)
+  await fails(as('톡나', 'select vote_talk($1, 4)', [gift]), /not_found/); await fails(as('톡나', 'select vote_talk($1, 1)', [open]), /not_found/)
+  for (const [q, e] of [["'gift', 'x'", /talk_title/], ["'gift', '하나만', '', false, array['반지']", /talk_options/], ["'gift', '겹침', '', false, array['반지', '반지']", /talk_options/], ["'x', '주제'", /not_found/]]) await fails(as('톡나', `select save_talk(${q})`), e)
+  // 익명 댓글
+  const note = (k, b, anon, to = null) => as(k, 'select add_talk_note($1, $2, $3, $4)', [gift, b, anon, to]).then(val); const n1 = await note('톡나', '반지요', true); await note('톡다', '편지요', true); await note('톡나', '또 저예요', true); await note('톡가', '고마워요', true, n1); await note('톡라', '저는 향수', false)
+  const notes = val(await as('톡마', 'select talk_notes($1)', [gift])); assert.deepEqual(notes.map(x => [x.name, x.writer]), [['익명 1', false], ['익명 2', false], ['익명 1', false], ['글쓴이', true], ['톡라', false]]); for (const k of ['톡가', '톡나', '톡다']) assert.ok(!leak(notes, k)); assert.ok(notes.every(x => !x.mine)); assert.equal(notes[3].reply_to, n1)
+  assert.deepEqual((await al('톡가', 'talk_note')).map(x => [x.who, x.n, x.title]), [['톡라', 4, '100일 선물 뭐가 좋을까요?']]); assert.deepEqual((await al('톡나', 'talk_reply')).map(x => [x.who, x.title]), [['글쓴이', '고마워요']])
+  // 상대방도 남처럼 신고하고 가릴 수 있어서, 상대방 글인지 알 수 없다. 익명 가리기는 차단 목록에 이름이 뜨지 않는다
+  await as('톡나', "select block_author('talk', $1)", [gift]); assert.equal(await one('톡나', gift), undefined); assert.equal((await one('톡나', open)).title, '이름 밝힌 글'); assert.equal((await as('톡나', 'select * from my_blocks()')).length, 0); assert.equal(val(await as('톡나', 'select my_mutes()')), 1); await as('톡나', 'select clear_mutes()'); assert.ok(await one('톡나', gift))
+  await fails(as('톡나', "select block_author('talk', $1)", [open]), /block_partner/); await fails(as('톡가', "select report_content('talk', $1, 'spam')", [gift]), /not_found/)
+  // 이름으로 차단하면 이름 밝힌 글만 사라지고, 익명 글은 그대로라 누군지 알 수 없다
+  await as('톡다', "select block_author('talk', $1)", [open]); assert.equal(await one('톡다', open), undefined); assert.ok(await one('톡다', gift)); assert.equal((await as('톡다', 'select * from my_blocks()')).length, 1)
+  // 신고 세 번이면 가려지고 운영자만 쓴 사람을 본다
+  for (const k of ['톡나', '톡라', '톡마']) await as(k, "select report_content('talk_note', $1, 'abuse')", [n1]).catch(e => { if (k !== '톡나') throw e }); await as('톡다', "select report_content('talk_note', $1, 'abuse')", [n1]); assert.ok(!val(await as('톡가', 'select talk_notes($1)', [gift])).some(x => x.id === n1))
+  await sys('insert into private.admins (user_id) values ($1) on conflict do nothing', [U['톡마']]); const r = val(await as('톡마', 'select admin_reports()')).find(x => x.item === n1); assert.deepEqual([r.nickname, r.view.where, r.view.hidden], ['톡나', '익명', true]); await as('톡마', "select answer_report('talk_note', $1, false)", [n1]); assert.ok(val(await as('톡가', 'select talk_notes($1)', [gift])).some(x => x.id === n1)); await fails(as('톡라', 'select admin_reports()'), /not_found/)
+  // 투표가 끝나면 결과가 보이고 글쓴이에게 알린다
+  await sys("update private.talks set ends_at = now() - interval '1 minute' where id = $1", [gift]); await sys('select private.tick()'); assert.deepEqual((await al('톡가', 'talk_end')).map(x => x.n), [1]); assert.deepEqual((await one('톡라', gift)).counts, [0, 1, 0]); await fails(as('톡라', 'select vote_talk($1, 1)', [gift]), /talk_ended/)
+  assert.equal((await list('톡마', "'hot'"))[0].id, gift); assert.equal((await list('톡마', "'new', 'free'")).length, 1); assert.equal((await list('톡가', "'mine'")).length, 2)
+  await fails(as('톡나', 'select delete_talk($1)', [gift]), /not_found/); await fails(as('톡나', 'select * from private.talks'), /permission/); await sys("insert into private.suspensions (user_id, until, reason) values ($1, now() + interval '1 day', 'x')", [U['톡라']]); await fails(as('톡라', "select save_talk('free', '정지 중')"), /suspended/)
+  await as('톡가', 'select delete_talk($1)', [gift]); assert.equal(+val(await sys('select count(*) from private.talk_notes')), 0)
 })

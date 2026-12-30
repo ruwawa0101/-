@@ -7,7 +7,7 @@ import { useAdmin } from './useAdmin'
 
 type View = { author: string; text: string; photos?: string[]; videos?: string[]; where?: string; hidden: boolean }
 type Report = { kind: string; item: string; n: number; reasons: (keyof typeof REASONS)[]; at: string; view: View | null; nickname: string | null; stopped: string | null }
-const KIND: Record<string, string> = { post: '글', review: '장소 후기', comment: '댓글', profile: '프로필', inquiry: '문의', course: '코스', course_review: '코스 후기' }
+const KIND: Record<string, string> = { post: '글', review: '장소 후기', comment: '댓글', profile: '프로필', inquiry: '문의', course: '코스', course_review: '코스 후기', talk: '커뮤니티 글', talk_note: '커뮤니티 댓글' }
 /** 운영자: 신고된 것만 보고 가리거나 그대로 둔다. */
 export function AdminReports() {
   const [done, setDone] = useState(false), { db, data, say, err, busy, run } = useAdmin<Report[]>('admin_reports', JSON.stringify({ done })), [urls, setUrls] = useState<Record<string, string>>({}), [stop, setStop] = useState('')

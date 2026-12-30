@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: '마이' }
 export default async function Settings() {
   const { db, me, partner, couple, located, news } = await loadUs('/settings')
   const on = couple?.status === 'active' && partner
-  const [{ data: rep }, { data: blocks }, { data: rank }, { data: admin }, { data: asked }, { data: again }, { data: push }] = await Promise.all([on ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null }, db.rpc('my_blocks'), db.from('profiles').select('rank_show').eq('id', me.id).maybeSingle(), db.rpc('am_admin'), db.rpc('my_place_requests'), db.rpc('my_rejoin'), db.rpc('my_push')])
+  const [{ data: rep }, { data: blocks }, { data: rank }, { data: admin }, { data: asked }, { data: again }, { data: push }, { data: mutes }] = await Promise.all([on ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null }, db.rpc('my_blocks'), db.from('profiles').select('rank_show').eq('id', me.id).maybeSingle(), db.rpc('am_admin'), db.rpc('my_place_requests'), db.rpc('my_rejoin'), db.rpc('my_push'), db.rpc('my_mutes')])
   return (
     <main>
       <div className="row sp"><h1>마이</h1></div>
@@ -43,7 +43,7 @@ export default async function Settings() {
       </section>}
       {on && <section className="card"><h2>연결 끊기</h2><p className="s">상대방 동의 없이 끊을 수 있어요. 공개한 장소와 함께 있을 때 공개한 글, 후기는 바로 내려가고, 버킷리스트에 둘이 남긴 후기와 기념일은 30일 뒤에 지워져요. 내가 저장한 장소와 방문일, 내가 만든 코스는 내 계정에 남아요. 상대방이 만든 코스는 볼 수 없게 돼요.</p>
         <ActionForm action={disconnect} label="연결 끊기" confirm={`${partner.nickname}님과의 연결을 끊을까요? 30일 안에 둘 다 동의하면 되돌릴 수 있어요.`} /></section>}</> }] : []),
-        { id: 'safe', title: '공개와 안전', note: '프로필 공개 범위, 집 근처 보호, 순위 이름, 차단', ids: ['rank', 'open'], node: <><OpenBox /><HomeGuard /><section className="card" id="rank"><h2>점령 순위</h2><RankName uid={me.id} first={rank?.rank_show === 'anon' ? 'anon' : 'name'} /></section><section className="card"><h2>차단한 회원</h2><Blocks first={blocks ?? []} /></section></> },
+        { id: 'safe', title: '공개와 안전', note: '프로필 공개 범위, 집 근처 보호, 순위 이름, 차단', ids: ['rank', 'open'], node: <><OpenBox /><HomeGuard /><section className="card" id="rank"><h2>점령 순위</h2><RankName uid={me.id} first={rank?.rank_show === 'anon' ? 'anon' : 'name'} /></section><section className="card"><h2>차단한 회원</h2><Blocks first={blocks ?? []} mutes={mutes ?? 0} /></section></> },
         { id: 'view', title: '화면', note: '밝기, 첫 화면', ids: ['tone', 'first'], node: <><ToneBox /><StartBox /></> },
         { id: 'help', title: '도움말과 요청', note: '사용 안내, 공지, 개발자에게 요청', node: <><section className="card"><GuideButton /><ul className="menu">{[['/help', '공지'], ['/help?tab=faq', '자주 묻는 질문'], ['/help?tab=ask', '개발자에게 요청']].map(([h, n]) => <li key={h}><Link href={h}><span>{n}</span></Link></li>)}</ul></section><MyRequests first={(asked ?? []) as Asked[]} /></> },
         { id: 'account', title: '약관과 계정', note: '약관, 기록 내려받기, 로그아웃, 탈퇴', ids: ['export'], node: <><ExportBox /><section className="card"><h2>약관과 동의</h2><Consent first={{ location: located, marketing: news }} /><ul className="menu">{[['terms', '이용약관'], ['privacy', '개인정보 처리방침'], ['location', '위치정보 이용'], ['rules', '커뮤니티 규칙']].map(([k, n]) => <li key={k}><Link href={`/legal/${k}`}><span>{n}</span></Link></li>)}</ul></section><section className="card"><h2>계정</h2><SignOut />

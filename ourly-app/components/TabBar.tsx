@@ -9,11 +9,12 @@ const PIC = 'M3.500 8A4.500 4.500 0 0 1 8 3.500h8A4.500 4.500 0 0 1 20.500 8v8a4
 const TABS = [
   { href: '/', name: '우리', also: ['/calendar', '/pick', '/stamps', '/stats', '/bucket', '/alerts', '/recap'], icon: 'M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19ZM9.500 20.500v-6h5v6' },
   { href: '/map', name: '지도', also: ['/courses', '/territory', '/been'], icon: PIN },
-  { href: '/feed', name: '피드', also: ['/member', '/people', '/ranks', '/videos'], icon: PIC },
+  { href: '/feed', name: '피드', also: ['/member', '/people', '/ranks', '/videos', '/talk'], icon: PIC },
   { href: '/settings', name: '마이', also: ['/profile', '/help', '/grade'], icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c.6-4 3.500-6 7.500-6s6.900 2 7.500 6' },
 ]
 const WRITE = [
   ['/feed?new=1', '사진·영상 올리기', PIC],
+  ['/talk?new=1', '커뮤니티에 묻기', 'M4 7.500A3.500 3.500 0 0 1 7.500 4h9A3.500 3.500 0 0 1 20 7.500v5a3.500 3.500 0 0 1-3.500 3.500H12l-4.500 4v-4A3.500 3.500 0 0 1 4 12.500ZM8.500 10h.1M12 10h.1M15.500 10h.1'],
   ['/map?add=1', '장소 추가', PIN], ['/courses?new=1', '코스 짜기', 'M6 20.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM18 8.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM8.500 18H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6'],
   ['/bucket', '버킷 후기', HEART], ['/pick', '랜덤 추천', 'M4 8.500A4.500 4.500 0 0 1 8.500 4h7A4.500 4.500 0 0 1 20 8.500v7a4.500 4.500 0 0 1-4.500 4.500h-7A4.500 4.500 0 0 1 4 15.500ZM8.500 8.500h.1M15.500 15.500h.1M12 12h.1M15.500 8.500h.1M8.500 15.500h.1'], ['/calendar?add=1', '일정·기념일', 'M4 8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3ZM4 10h16M8 3v4M16 3v4'],
 ] as const

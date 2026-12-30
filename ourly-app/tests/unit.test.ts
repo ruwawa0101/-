@@ -241,3 +241,9 @@ test('이동 시간과 길찾기 주소', () => {
   assert.ok(routeLink([a, b, gn]).includes('/by/car/')); assert.equal(routeLink([a]), ''); assert.equal(routeLink(Array(8).fill(a)), ''); assert.equal(total([a, jj]), ''); assert.match(total([a, b, gn]), /^이동 약 /)
   assert.ok(tight(a, gn, 10) && !tight(a, b, 60))
 })
+import { share as part, until } from '../lib/talk.ts'
+test('커뮤니티 투표 비율과 남은 시간', () => {
+  assert.deepEqual([part([0, 0], 0), part([1, 2], 0), part([1, 2], 1)], [0, 33, 67]); const now = Date.parse('2026-12-30T00:00:00Z'), at = (m: number) => new Date(now + m * 60_000).toISOString()
+  assert.deepEqual([until(null, now), until(at(-1), now), until(at(30), now), until(at(90), now), until(at(4320), now)], ['', '투표 끝', '30분 남음', '1시간 남음', '3일 남음'])
+  assert.deepEqual(said({ kind: 'talk_note', at: '', who: '익명 1', n: 3, ref: 'x', title: '선물', fresh: true }), ['익명 1님 외 댓글 2개: 선물', '/talk?id=x'])
+})
