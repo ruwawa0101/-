@@ -247,3 +247,10 @@ test('커뮤니티 투표 비율과 남은 시간', () => {
   assert.deepEqual([until(null, now), until(at(-1), now), until(at(30), now), until(at(90), now), until(at(4320), now)], ['', '투표 끝', '30분 남음', '1시간 남음', '3일 남음'])
   assert.deepEqual(said({ kind: 'talk_note', at: '', who: '익명 1', n: 3, ref: 'x', title: '선물', fresh: true }), ['익명 1님 외 댓글 2개: 선물', '/talk?id=x'])
 })
+
+test('우리 탭 순서: 저장한 순서를 지키고, 새 칸은 제자리에 끼운다', async () => {
+  const { HOME, readHome, writeHome } = await import('../lib/order.ts'), keys = (s?: string) => readHome(s).map(o => o.key)
+  assert.deepEqual(keys(), HOME.map(([k]) => k)); assert.equal(keys()[0], 'cal')
+  const s = 'talk.-map.cal.bucket.memo.kinds.feed.ideas.more'; assert.equal(writeHome(readHome(s)), s); assert.equal(readHome(s)[1].on, false)
+  assert.deepEqual(keys('more.cal.bucket.kinds.map.feed.talk.ideas'), ['more', 'cal', 'bucket', 'memo', 'kinds', 'map', 'feed', 'talk', 'ideas']); assert.deepEqual(keys('x.cal.cal.<b>').length, HOME.length)
+})
