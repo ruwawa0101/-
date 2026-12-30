@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -1047,4 +1047,21 @@ test('커뮤니티: 투표와 댓글, 익명은 상대방에게도 새지 않는
   assert.equal((await list('톡마', "'hot'"))[0].id, gift); assert.equal((await list('톡마', "'new', 'free'")).length, 1); assert.equal((await list('톡가', "'mine'")).length, 2)
   await fails(as('톡나', 'select delete_talk($1)', [gift]), /not_found/); await fails(as('톡나', 'select * from private.talks'), /permission/); await sys("insert into private.suspensions (user_id, until, reason) values ($1, now() + interval '1 day', 'x')", [U['톡라']]); await fails(as('톡라', "select save_talk('free', '정지 중')"), /suspended/)
   await as('톡가', 'select delete_talk($1)', [gift]); assert.equal(+val(await sys('select count(*) from private.talk_notes')), 0)
+})
+
+test('메모장: 둘이 함께 쓰고, 나만 보기는 새지 않는다', async () => {
+  for (const [i, k] of ['메모가', '메모나', '메모다'].entries()) { U[k] = `00000000-0000-4000-8000-00000000350${i}`; await sys('insert into auth.users values ($1)', [U[k]]); await as(k, 'insert into profiles (id, nickname) values ($1, $2)', [U[k], k]) }
+  const before = val(await as('메모가', "select save_memo('연결 전 메모')")), cid = val(await as('메모가', 'select create_couple()')); await sys('insert into couple_members (couple_id, user_id) values ($1, $2)', [cid, U['메모나']]); await sys("update couples set status = 'active', rep_id = $2 where id = $1", [cid, U['메모가']])
+  const list = async k => val(await as(k, 'select our_memos()')), one = async (k, id) => (await list(k)).find(m => m.id === id)
+  const id = val(await as('메모가', "select save_memo(E' 여권\\n충전기\\n\\n잠옷 ', true)")), solo = val(await as('메모가', "select save_memo('깜짝 선물', shared => false)"))
+  assert.deepEqual((await list('메모나')).map(m => m.id), [id]); assert.equal((await list('메모가')).length, 3); assert.equal((await list('메모다')).length, 0); assert.equal((await one('메모가', before)).shared, false)
+  // 서로 다른 줄을 채워도 둘 다 남는다
+  await as('메모가', "select tick_memo($1, 1, '여권', true)", [id]); await as('메모나', "select tick_memo($1, 4, '잠옷', true)", [id]); let m = await one('메모나', id); assert.equal(m.body, '✓ 여권\n충전기\n\n✓ 잠옷'); assert.equal(m.ver, 3)
+  await fails(as('메모나', "select tick_memo($1, 2, '여권', true)", [id]), /memo_changed/); await fails(as('메모다', "select tick_memo($1, 1, '여권', true)", [id]), /not_found/)
+  // 그사이 바뀌면 덮어쓰지 않는다
+  await as('메모나', "select save_memo('바다', memo => $1, ver => 3)", [id]); await fails(as('메모가', "select save_memo('산', memo => $1, ver => 3)", [id]), /memo_changed/); assert.equal((await one('메모가', id)).who, '메모나')
+  await fails(as('메모나', "select save_memo('내 것', memo => $1, ver => 4, shared => false)", [id]), /memo_owner/); await fails(as('메모나', "select save_memo('x', memo => $1, ver => 1)", [solo]), /not_found/); await fails(as('메모나', 'select delete_memo($1)', [solo]), /not_found/); await fails(as('메모나', 'select pin_memo($1, true)', [solo]), /not_found/)
+  await fails(as('메모가', "select save_memo('  ')"), /empty_memo/); await fails(as('메모가', "select save_memo(repeat('가', 2401))"), /empty_memo/); await fails(as('메모가', 'select * from private.memos'), /permission/)
+  await as('메모나', 'select pin_memo($1, true)', [id]); assert.equal((await list('메모가'))[0].id, id); assert.equal(val(await as('메모나', 'select export_mine()')).memos.length, 1)
+  await sys("update couples set status = 'ended' where id = $1", [cid]); assert.equal((await list('메모나')).length, 0); assert.equal((await list('메모가')).length, 2)
 })

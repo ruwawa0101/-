@@ -15,6 +15,7 @@ import { loadUs } from '@/lib/couple'
 import { dayCount, daysBetween, korean, today, upcoming } from '@/lib/dates'
 import type { Place } from '@/lib/place'
 import { Timeline } from '@/components/Timeline'
+import { headline, type Memo } from '@/lib/memo'
 import type { Talk } from '@/lib/talk'
 import { clock, ourPlans } from '@/lib/plan'
 import { signPhotos, small, withThumbs, type Post } from '@/lib/feed'
@@ -27,13 +28,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const q = await searchParams, { db, me, partner, couple, way } = await loadUs()
   const cats = await loadKinds(), now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
-  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past, goals, dates, talk] = await Promise.all([
+  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past, goals, dates, talk, memos] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [] },
     db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now),
     db.rpc('our_bucket'), db.rpc('our_places'),
     couple ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null },
     db.from('places').select(pick).eq('is_public', true).eq('status', 'open').gte('ends_on', now).order('ends_on').limit(4),
-    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory'), db.rpc('our_goals'), ourPlans(db), db.rpc('talks', { which: 'hot', size: 1 })])
+    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory'), db.rpc('our_goals'), ourPlans(db), db.rpc('talks', { which: 'hot', size: 1 }), db.rpc('our_memos', { size: 1 })])
   const fresh = (news.data as { fresh: number } | null)?.fresh ?? 0
   const shots = (feed.data ?? []) as Post[], old = past.data as { kind: 'year' | 'day' | 'month'; n: number; day: string; posts: Post[] } | null
   const ours = (mine.data ?? []) as Place[], been = ours.filter(p => p.visited_on), seen = new Set(ours.map(p => p.id))
@@ -52,6 +53,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const kinds = on ? [me, partner].map(p => parseCharacter(p.character_key).kind) : [], together = kinds.includes('peach') && kinds.includes('butter')
   const other = partner?.character_key ?? (parseCharacter(me.character_key).kind === 'butter' ? 'peach' : 'butter')
   const hot = (talk.data as Talk[] | null)?.[0]
+  const memo = (memos.data as Memo[] | null)?.[0]
   const day = dates.filter(p => p.day === now)
   return (
     <>
@@ -71,6 +73,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         {day.length > 0 && <section className="card"><div className="row sp"><h2>오늘의 일정</h2><Link className="more" href={`/calendar?plan=${day[0].id}`}>캘린더 ›</Link></div><Timeline plans={day} today={now} linked={!!on} /></section>}
         <Link className="strip" href="/bucket"><Heart state={sum.all && sum.done === sum.all ? 2 : sum.done ? 1 : 0} size={50} />
           <span><span className="s">{on ? '우리' : '내'} 버킷리스트</span><b>{sum.all ? `${sum.all}개 중 ${sum.done}개 채웠어요` : '하고 싶은 것을 담아보세요'}</b>{on && each.all > 0 && <span className="s">나 {each.mine}개 · {partner.nickname} {each.other}개{each.all > each.mine && <> · <b className="lf">나는 {each.all - each.mine}개 남음</b></>}</span>}<span className="bar"><i style={{ width: `${sum.all ? sum.done / sum.all * 100 : 0}%` }} /></span></span><span aria-hidden="true">›</span></Link>
+        {!memos.error && <Link className="strip" href={memo ? '/memo' : '/memo?new=1'}><Line d="M7.500 4h9A2.500 2.500 0 0 1 19 6.500V14l-6 6H7.500A2.500 2.500 0 0 1 5 17.500v-11A2.500 2.500 0 0 1 7.500 4ZM19 14h-3.500a2.500 2.500 0 0 0-2.500 2.500V20M8.500 8.500h7M8.500 12h4" /><span><span className="s">{on ? '우리' : '내'} 메모장</span><b className="cut">{memo ? on && !memo.shared ? '나만 보는 메모가 있어요' : headline(memo) : '잊지 않게 적어두세요'}</b></span><span aria-hidden="true">›</span></Link>}
         <nav className="kinds" aria-label="장소 종류">{cats.filter(k => k.shown).map(k => <Link key={k.key} href={`/map?kind=${encodeURIComponent(k.key)}`} style={tone(k.color)}><CatIcon icon={k.icon} />{k.label}</Link>)}</nav>
         <section className="stack"><div className="row sp"><h2>데이트 지도</h2><Link className="more" href="/map">전체 보기 ›</Link></div>
           <Link className="mapcard" href="/map"><MiniMap places={ours} /><span>주변 데이트 장소 보기 ›</span></Link>

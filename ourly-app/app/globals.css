@@ -269,3 +269,6 @@ select:not([multiple]),.choose{appearance:none;-webkit-appearance:none;backgroun
 :root :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),textarea){font-size:calc(16px*var(--ts))}:root select{font-size:max(16px,calc(16px*var(--ts)*var(--hs)))}
 :root[data-skin=magazine] .cover{width:100%;margin-left:0;margin-right:0}
 :root[data-text=huge] .bar2{flex-wrap:wrap}:root[data-text=huge] .bar2>.choose{flex:none}:root[data-text=huge] .when{grid-template-columns:1fr}
+/* 메모장 */
+.memo{--c:var(--card);background:var(--c)}.memo.c1{--c:color-mix(in srgb,#f58bab 16%,var(--card))}.memo.c2{--c:color-mix(in srgb,#f2c14e 20%,var(--card))}.memo.c3{--c:color-mix(in srgb,#7fb77e 18%,var(--card))}.memo.c4{--c:color-mix(in srgb,#7aa5e8 18%,var(--card))}:root[data-skin=magazine] .memo:not(.c0){background:var(--c);padding:16px 12px 10px}
+.memo .txt{white-space:pre-wrap;overflow-wrap:anywhere}.memo ul{list-style:none;padding:0;margin:0}.memo li .check{min-height:44px;overflow-wrap:anywhere}.memo .did{text-decoration:line-through;opacity:.6}.strip b.cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strip>span:has(>.cut){min-width:0;flex:1}
