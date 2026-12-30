@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { ago, korean } from '@/lib/dates'
 import { SITE_URL } from '@/lib/env'
 import { TIERS } from '@/lib/grade'
@@ -6,7 +7,7 @@ import { b64 } from '@/lib/push'
 import { useAdmin } from './useAdmin'
 
 type Stats = Record<'members' | 'new_members' | 'couples' | 'posts' | 'new_posts' | 'open_posts' | 'places' | 'new_places' | 'courses' | 'reviews' | 'checkins' | 'push', number> & { days: { day: string; members: number; posts: number }[] }
-/** 운영자: 앱이 어떻게 돌아가는지 숫자로 본다. 누가 무엇을 했는지는 나오지 않는다. */
+/** 운영자: 앱이 어떻게 돌아가는지 숫자로 본다. */
 export function AdminHome() {
   const { data: s, err } = useAdmin<Stats>('admin_stats')
   if (!s) return err ? <p className="err" role="alert">{err}</p> : <p className="s">불러오는 중이에요…</p>
@@ -14,7 +15,7 @@ export function AdminHome() {
   return (
     <>
       <div className="two">{([['회원', s.members, `이번 주 +${s.new_members}`], ['연결한 우리', s.couples, `${s.members ? Math.round(s.couples * 200 / s.members) : 0}%가 연결`], ['피드 글', s.posts, `이번 주 +${s.new_posts} · 공개 ${s.open_posts}`], ['회원이 등록한 장소', s.places, `이번 주 +${s.new_places}`], ['공개 후기', s.reviews, `공개 코스 ${s.courses}개`], ['방문 인증', s.checkins, '최근 7일']] as const).map(([n, v, t]) => <div key={n} className="card" style={{ gap: 2 }}><span className="s">{n}</span><b className="big">{v.toLocaleString('ko')}</b><span className="s">{t}</span></div>)}</div>
-      <section className="card"><h2>최근 7일</h2><ul className="list">{s.days.map(d => <li key={d.day}><span className="s" style={{ width: 88, flex: 'none' }}>{korean(d.day)}</span><span className="x wk"><span className="bar"><i style={{ width: `${d.members / top * 100}%` }} /></span><span className="bar"><i style={{ width: `${d.posts / top * 100}%`, background: '#8fb0f2' }} /></span></span><span className="s" style={{ flex: 'none', textAlign: 'right' }}>가입 {d.members}<br />글 {d.posts}</span></li>)}</ul></section>
+      <section className="card"><div className="row sp"><h2>최근 7일</h2><Link className="link" href="/admin?tab=people">회원 명단 ›</Link></div><ul className="list">{s.days.map(d => <li key={d.day}><span className="s" style={{ width: 88, flex: 'none' }}>{korean(d.day)}</span><span className="x wk"><span className="bar"><i style={{ width: `${d.members / top * 100}%` }} /></span><span className="bar"><i style={{ width: `${d.posts / top * 100}%`, background: '#8fb0f2' }} /></span></span><span className="s" style={{ flex: 'none', textAlign: 'right' }}>가입 {d.members}<br />글 {d.posts}</span></li>)}</ul></section>
       <Space />
     </>
   )
@@ -22,10 +23,10 @@ export function AdminHome() {
 const LIMIT = { photos: 1024 ** 3, data: 500 * 1024 ** 2 }, size = (n: number) => n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)}GB` : `${Math.round(n / 1024 ** 2)}MB`
 /** 무료 요금제에서 얼마나 찼는지. 요금제를 올리면 LIMIT을 바꾼다. */
 function Space() {
-  const { data } = useAdmin<{ photos: number; files: number; data: number }>('admin_space')
+  const { data } = useAdmin<{ photos: number; files: number; data: number; places?: number; place_n?: number }>('admin_space')
   if (!data) return null
   const rows = [['사진', data.photos, LIMIT.photos], ['데이터', data.data, LIMIT.data]] as const, full = rows.some(([, n, max]) => n / max >= .8)
-  return <section className="card"><h2>저장 공간</h2>{full && <p className="note">곧 가득 차요. 가득 차면 새 글과 사진을 올리지 못해요. 이 화면을 Claude에게 보내주세요.</p>}<ul className="list">{rows.map(([name, n, max]) => <li key={name}><span className="x"><b>{name}</b> <span className="s">{size(n)} / {size(max)} · {Math.round(n / max * 100)}%</span><span className="bar" style={{ marginTop: 6 }}><i style={{ width: `${Math.min(100, n / max * 100)}%`, background: n / max >= .8 ? '#cf3d68' : undefined }} /></span></span></li>)}</ul><p className="s">사진 파일 {data.files.toLocaleString('ko')}개. 무료 요금제 기준이고, 80%가 차면 알림을 보내드려요.</p></section>
+  return <section className="card"><h2>저장 공간</h2>{full && <p className="note">곧 가득 차요. 가득 차면 새 글과 사진을 올리지 못해요. 이 화면을 Claude에게 보내주세요.</p>}<ul className="list">{rows.map(([name, n, max]) => <li key={name}><span className="x"><b>{name}</b> <span className="s">{size(n)} / {size(max)} · {Math.round(n / max * 100)}%</span><span className="bar" style={{ marginTop: 6 }}><i style={{ width: `${Math.min(100, n / max * 100)}%`, background: n / max >= .8 ? '#cf3d68' : undefined }} /></span></span></li>)}</ul>{data.places !== undefined && <p>데이터 {size(data.data)} 중 <b>{size(data.places)}</b>는 미리 넣어둔 전국 장소 목록이에요. 회원 글과 기록, 기본 시스템은 {size(Math.max(0, data.data - data.places))}예요.</p>}<p className="s">사진 파일 {data.files.toLocaleString('ko')}개.{data.files >= 5 && ` 지금처럼 올리면 약 ${(Math.floor((LIMIT.photos - data.photos) / (data.photos / data.files) / 100) * 100).toLocaleString('ko')}개를 더 올릴 수 있어요.`} 무료 요금제 기준이고, 80%가 차면 운영자 알림을 보내드려요.</p></section>
 }
 /** 앱을 꺼도 오는 알림을 준비한다. */
 export function PushKeys() {

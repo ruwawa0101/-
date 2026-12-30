@@ -16,8 +16,8 @@ function GradeTools({ m, busy, run }: { m: Member; busy: boolean; run: (rpc: str
   )
 }
 /** 운영자: 이름으로 회원을 찾아 공개 활동을 정지하거나 푼다. */
-export function AdminMembers() {
-  const [text, setText] = useState(''), [q, setQ] = useState(''), { data, say, err, busy, run } = useAdmin<Member[]>('admin_members', JSON.stringify({ q })), [stop, setStop] = useState('')
+export function AdminMembers({ first = '' }: { first?: string }) {
+  const [text, setText] = useState(first), [q, setQ] = useState(first), { data, say, err, busy, run } = useAdmin<Member[]>('admin_members', JSON.stringify({ q })), [stop, setStop] = useState('')
   useEffect(() => { const t = setTimeout(() => setQ(text.trim()), 300); return () => clearTimeout(t) }, [text])
   return (
     <>

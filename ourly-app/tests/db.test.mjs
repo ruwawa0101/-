@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -1085,4 +1085,20 @@ test('비공개 계정: 프로필만 보이고 서로 팔로우해야 글과 지
   // 연결하면 둘 중 한 명만 켜도 상대방 글까지 함께 닫힌다
   await as('잠라', "select save_post('라', $1, '2026-01-05', true)", [[`${U['잠라']}/${crypto.randomUUID()}.jpg`]]); const other = async k => val(await as(k, "select feed('member', null, 20, $1)", [U['잠라']])).length; assert.equal(await other('잠다'), 1)
   const cid = val(await as('잠가', 'select create_couple()')); await sys('insert into couple_members (couple_id, user_id) values ($1, $2)', [cid, U['잠라']]); await sys("update couples set status = 'active', rep_id = $2 where id = $1", [cid, U['잠가']]); assert.equal(await other('잠다'), 0); assert.equal(val(await as('잠라', 'select my_open()')).partner.posts, 'mutual')
+})
+
+test('운영자: 회원·커플 명단과 운영자 전용 알림', async () => {
+  for (const [i, k] of ['운영', '명가', '명나', '명다'].entries()) { U[k] = `00000000-0000-4000-8000-00000000380${i}`; await sys('insert into auth.users values ($1)', [U[k]]); await as(k, 'insert into profiles (id, nickname) values ($1, $2)', [U[k], k]) }
+  await sys('insert into private.admins (user_id) values ($1)', [U['운영']])
+  const cid = val(await as('명가', 'select create_couple()')); await sys('insert into couple_members (couple_id, user_id) values ($1, $2)', [cid, U['명나']]); await sys("update couples set status = 'active', name = '명명' where id = $1", [cid])
+  const people = async (w, q = '') => val(await as('운영', 'select admin_people($1, $2)', [w, q])), one = (await people('all', '명가')).list
+  assert.equal(one.length, 2); assert.equal(one.find(p => p.nickname === '명가').mate, '명나'); assert.deepEqual((await people('solo', '명')).list.map(p => p.nickname), ['명다']); assert.equal((await people('us', '명')).found, 2); const all = await people('all'); assert.equal(all.all, all.us + all.solo); assert.ok(all.today >= 4)
+  const c = val(await as('운영', "select admin_couples('명명')")); assert.equal(c.found, 1); assert.deepEqual(c.list[0].people.map(p => p.nickname).sort(), ['명가', '명나']); assert.equal(Object.keys(c.list[0]).includes('since'), false)
+  for (const q of ["select admin_people()", "select admin_couples()", "select admin_space()"]) await fails(as('명가', q), /not_found/)
+  const kinds = async k => val(await as(k, 'select alerts()')).list.map(a => a.kind); assert.ok((await kinds('운영')).includes('adm_join')); assert.ok((await kinds('운영')).includes('adm_couple')); assert.equal((await kinds('명다')).some(k => k.startsWith('adm_')), false)
+  await as('명다', "select log_error('새 오류 하나', '/map')"); assert.ok((await kinds('운영')).includes('adm_error')); assert.ok(val(await as('운영', 'select admin_space()')).places > 0)
+  assert.equal(val(await sys("select private.push_group('adm_join')")), 'admin'); assert.equal(val(await sys("select private.push_group('report_ask')")), 'admin'); assert.equal(val(await sys("select private.push_group('like')")), 'social'); assert.equal(val(await sys("select private.push_group('notice')")), 'news')
+  await as('운영', "select set_push('admin', false)"); assert.equal(val(await as('운영', 'select my_push()')).prefs.admin, false); await as('운영', "select set_push('admin', true)")
+  // 연결을 끊으면 커플 명단에서 빠진다
+  await sys("update couples set status = 'ended' where id = $1", [cid]); assert.equal(val(await as('운영', "select admin_couples('명명')")).found, 0); assert.equal((await people('solo', '명')).found, 3)
 })

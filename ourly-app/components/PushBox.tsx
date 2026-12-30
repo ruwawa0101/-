@@ -6,10 +6,11 @@ import { b64, bytes, current, turnOff } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
 import { Many } from './Choose'
 
-type Prefs = { us: boolean; social: boolean; days: boolean; news: boolean; quiet: boolean; days_at?: number[] }
-type Key = 'us' | 'social' | 'days' | 'news' | 'quiet'
+type Prefs = { us: boolean; social: boolean; days: boolean; news: boolean; quiet: boolean; admin?: boolean; days_at?: number[] }
+type Key = 'us' | 'social' | 'days' | 'news' | 'quiet' | 'admin'
 const WHEN = [[7, '7일 전'], [3, '3일 전'], [1, '하루 전'], [0, '당일']] as const
 const NAMES: [Key, string, string][] = [['us', '상대방 소식', '새 사진, 일정, 버킷, 승인 요청'], ['social', '다른 회원 소식', '좋아요, 댓글, 팔로우, 문의, 점령'], ['days', '일정과 다가오는 날', '데이트 일정 알림은 정한 때에, 기념일·생일·코스·팝업은 아침 9시에 와요'], ['news', '공지와 등급', '공지, 요청 답변, 등급, 체험권'], ['quiet', '내용 숨기기', "잠금화면에 '새 소식이 있어요'라고만 보여요"]]
+const ADMIN: (typeof NAMES)[number] = ['admin', '운영자 알림', '새 회원, 새 커플, 신고, 요청, 오류, 저장 공간. 운영자에게만 보여요']
 /** 앱을 꺼도 오는 알림. 휴대폰마다 따로 켠다. */
 export function PushBox({ first, ready, admin = false }: { first: Prefs; ready: string | null; admin?: boolean }) {
   const db = useMemo(() => createClient(), []), [state, setState] = useState<'load' | 'off' | 'on' | 'denied' | 'ios' | 'none'>('load'), [prefs, setPrefs] = useState(first), [say, setSay] = useState(''), [err, setErr] = useState(''), [busy, start] = useTransition()
@@ -55,7 +56,7 @@ export function PushBox({ first, ready, admin = false }: { first: Prefs; ready: 
         : !ready ? <p className="s">알림을 준비하고 있어요. 준비되면 여기에서 켤 수 있어요.</p>
         : state === 'off' ? <><p className="s">켜두면 앱을 꺼도 새 소식이 와요. 휴대폰마다 한 번씩 켜주세요.</p><button type="button" className="go" disabled={busy} onClick={on}>{busy ? '잠시만요…' : '알림 켜기'}</button></>
         : <><div className="row"><button type="button" disabled={busy} onClick={test}>시험 알림 받기</button><button type="button" disabled={busy} onClick={off}>이 휴대폰 알림 끄기</button></div>
-          <ul className="list">{NAMES.map(([k, n, d]) => <li key={k}><span className="x"><b>{n}</b><br /><span className="s">{d}</span></span><button type="button" className="onoff" role="switch" aria-checked={prefs[k]} aria-label={n} disabled={busy} onClick={() => flip(k)}><i /></button></li>)}</ul>{prefs.days && <div className="stack" style={{ gap: 8 }}><b>기념일은 언제 알려드릴까요?</b><Many label="기념일 알림 시점" value={at} disabled={busy} list={WHEN as readonly (readonly [number, string])[]} onPick={v => when(v.find(n => !at.includes(n)) ?? at.find(n => !v.includes(n))!)} /></div>}</>}
+          <ul className="list">{(admin && prefs.admin !== undefined ? [ADMIN, ...NAMES] : NAMES).map(([k, n, d]) => <li key={k}><span className="x"><b>{n}</b><br /><span className="s">{d}</span></span><button type="button" className="onoff" role="switch" aria-checked={prefs[k]} aria-label={n} disabled={busy} onClick={() => flip(k)}><i /></button></li>)}</ul>{prefs.days && <div className="stack" style={{ gap: 8 }}><b>기념일은 언제 알려드릴까요?</b><Many label="기념일 알림 시점" value={at} disabled={busy} list={WHEN as readonly (readonly [number, string])[]} onPick={v => when(v.find(n => !at.includes(n)) ?? at.find(n => !v.includes(n))!)} /></div>}</>}
     </section>
   )
 }
