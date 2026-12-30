@@ -254,3 +254,10 @@ test('우리 탭 순서: 저장한 순서를 지키고, 새 칸은 제자리에 
   const s = 'talk.-map.cal.bucket.memo.kinds.feed.ideas.more'; assert.equal(writeHome(readHome(s)), s); assert.equal(readHome(s)[1].on, false)
   assert.deepEqual(keys('more.cal.bucket.kinds.map.feed.talk.ideas'), ['more', 'cal', 'bucket', 'memo', 'kinds', 'map', 'feed', 'talk', 'ideas']); assert.deepEqual(keys('x.cal.cal.<b>').length, HOME.length)
 })
+
+test('내 위치가 보일 때는 넓은 구역으로만 장소를 묻는다', async () => {
+  const { coarse, widen, within } = await import('../lib/here.ts'), box = (lat: number, lng: number) => ({ south: lat - .004, west: lng - .002, north: lat + .004, east: lng + .002 })
+  const a = widen(box(37.570, 127.030)), b = widen(box(37.579, 127.041))
+  assert.deepEqual(a, b, '1km 떨어진 두 사람이 같은 구역을 묻는다'); assert.ok(within(a, { lat: 37.57, lng: 127.03 })); assert.ok(a.north - a.south >= .03 && a.east - a.west >= .03)
+  assert.equal(coarse(37.57), coarse(37.579)); assert.ok(Math.abs(coarse(37.57) - 37.57) <= .015)
+})

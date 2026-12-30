@@ -6,7 +6,7 @@ import { TIERS } from '@/lib/grade'
 import { b64 } from '@/lib/push'
 import { useAdmin } from './useAdmin'
 
-type Stats = Record<'members' | 'new_members' | 'couples' | 'posts' | 'new_posts' | 'open_posts' | 'places' | 'new_places' | 'courses' | 'reviews' | 'checkins' | 'push', number> & { days: { day: string; members: number; posts: number }[] }
+type Stats = Record<'members' | 'new_members' | 'couples' | 'posts' | 'new_posts' | 'open_posts' | 'places' | 'new_places' | 'courses' | 'reviews' | 'push', number> & { days: { day: string; members: number; posts: number }[] }
 /** 운영자: 앱이 어떻게 돌아가는지 숫자로 본다. */
 export function AdminHome() {
   const { data: s, err } = useAdmin<Stats>('admin_stats')
@@ -14,7 +14,7 @@ export function AdminHome() {
   const top = Math.max(1, ...s.days.map(d => Math.max(d.members, d.posts)))
   return (
     <>
-      <div className="two">{([['회원', s.members, `이번 주 +${s.new_members}`], ['연결한 우리', s.couples, `${s.members ? Math.round(s.couples * 200 / s.members) : 0}%가 연결`], ['피드 글', s.posts, `이번 주 +${s.new_posts} · 공개 ${s.open_posts}`], ['회원이 등록한 장소', s.places, `이번 주 +${s.new_places}`], ['공개 후기', s.reviews, `공개 코스 ${s.courses}개`], ['방문 인증', s.checkins, '최근 7일']] as const).map(([n, v, t]) => <div key={n} className="card" style={{ gap: 2 }}><span className="s">{n}</span><b className="big">{v.toLocaleString('ko')}</b><span className="s">{t}</span></div>)}</div>
+      <div className="two">{([['회원', s.members, `이번 주 +${s.new_members}`], ['연결한 우리', s.couples, `${s.members ? Math.round(s.couples * 200 / s.members) : 0}%가 연결`], ['피드 글', s.posts, `이번 주 +${s.new_posts} · 공개 ${s.open_posts}`], ['회원이 등록한 장소', s.places, `이번 주 +${s.new_places}`], ['공개 후기', s.reviews, '지금 보이는 후기'], ['공개 코스', s.courses, '지금 보이는 코스']] as const).map(([n, v, t]) => <div key={n} className="card" style={{ gap: 2 }}><span className="s">{n}</span><b className="big">{v.toLocaleString('ko')}</b><span className="s">{t}</span></div>)}</div>
       <section className="card"><div className="row sp"><h2>최근 7일</h2><Link className="link" href="/admin?tab=people">회원 명단 ›</Link></div><ul className="list">{s.days.map(d => <li key={d.day}><span className="s" style={{ width: 88, flex: 'none' }}>{korean(d.day)}</span><span className="x wk"><span className="bar"><i style={{ width: `${d.members / top * 100}%` }} /></span><span className="bar"><i style={{ width: `${d.posts / top * 100}%`, background: '#8fb0f2' }} /></span></span><span className="s" style={{ flex: 'none', textAlign: 'right' }}>가입 {d.members}<br />글 {d.posts}</span></li>)}</ul></section>
       <Space />
     </>

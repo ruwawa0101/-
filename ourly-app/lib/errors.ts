@@ -8,13 +8,13 @@ const TEXT: Record<string, string> = {
   too_many: '하루에 50곳까지 등록할 수 있어요.', already_public: '이미 공개된 같은 장소가 있어요. 그 장소를 저장해주세요.',
   bad_count: '장소를 1곳에서 10곳까지 담아주세요.', same_place: '같은 장소는 한 번만 담을 수 있어요.', too_many_courses: '코스는 200개까지 만들 수 있어요.',
   changed: '그사이 상대방이 코스를 고쳤어요. 취소를 누르면 바뀐 코스를 볼 수 있어요.', bad_day: '날짜를 확인해주세요. 오늘이나 이전 날짜, 기간이 있는 곳은 그 기간 안에서 고를 수 있어요.',
-  not_open: '지금 열려 있는 장소에서만 인증할 수 있어요.', already_checked: '이미 인증한 장소예요.', day_limit: '방문 인증은 하루에 5곳까지 할 수 있어요.',
+ 
   already_noted: '이미 후기를 남겼어요. 고치기를 눌러 바꿀 수 있어요.',
   same_category: '같은 이름의 카테고리가 있어요.', category_limit: '카테고리는 20개까지 만들 수 있어요.',
   photo_count: '사진은 1장에서 5장까지 올릴 수 있어요.', too_many_posts: '하루에 30개까지 올릴 수 있어요.', private_place: '우리만 보는 장소에는 공개 후기를 쓸 수 없어요.', bad_stars: '별점을 골라주세요.',
   too_many_comments: '댓글은 하루에 100개까지 쓸 수 있어요.',
   not_creator: '이 장소를 등록한 사람만 지울 수 있어요.',
-  too_young: '만 14세 이상만 가입할 수 있어요.', need_agree: '필수 약관에 동의해주세요.', need_location: '위치정보 이용에 동의해야 방문 인증을 할 수 있어요.',
+  too_young: '만 14세 이상만 가입할 수 있어요.', need_agree: '필수 약관에 동의해주세요.',
   need_name: '우리 이름을 적어주세요.', bad_video: '유튜브 영상 링크를 확인해주세요.',
   ask_closed: '지금은 문의를 받지 않아요.', too_many_asks: '문의는 하루에 5번까지 보낼 수 있어요.', wait_reply: '답장을 받은 뒤에 더 보낼 수 있어요.', empty_reply: '답장을 적어주세요.',
   bad_about: '소개는 3개, 동네는 2곳까지 고를 수 있어요.', bad_info: '예산은 0에서 500만 원 사이로, 분위기는 3개까지 골라주세요.', bad_ends: '끝나는 날을 확인해주세요. 지금 적힌 날짜와 달라야 해요.',
@@ -33,7 +33,7 @@ const TEXT: Record<string, string> = {
   course_not_done: '다녀온 코스만 공개할 수 있어요.', course_short: '장소가 2곳 이상이어야 공개할 수 있어요.', course_private_place: '우리만 보는 장소가 들어 있어요. 그 장소를 모두에게 공개하거나 코스에서 빼주세요.', course_gone: '지금 갈 수 있는 장소가 없는 코스예요.',
   empty_notice: '제목과 내용을 적어주세요.', empty_feedback: '내용을 적어주세요.',
   same_day: '이날은 이미 후기를 썼어요. 다른 날짜를 골라주세요.', review_limit: '한 장소에는 3번까지 쓸 수 있어요.',
-  weak_gps: '위치가 정확하지 않아요. 하늘이 보이는 곳에서 다시 눌러주세요.',
+ 
 }
 /** 데이터베이스 오류를 사람이 읽을 말로 바꾼다. 모르는 오류의 내용은 화면에 내보내지 않는다. */
 export const errorText = (e: { message?: string } | null | undefined) =>

@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people','0039_no_checkin'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -175,7 +175,6 @@ test('끝난 팝업은 지도에서 빠지고 내 목록에는 남는다', async
 
 const course = (k, title, places, o = {}) => as(k, 'select save_course($1, $2, $3, $4, $5)', [title, places, o.date ?? null, o.id ?? null, o.seen ?? null]).then(val)
 const courses = k => as(k, 'select id, title, on_date::text, done_on::text, version, mine, stops from our_courses()')
-const checkIn = (k, id, lat = AT.lat, lng = AT.lng, acc = 20) => as(k, 'select check_in($1, $2, $3, $4)', [id, lat, lng, acc]).then(val)
 let trip, secret
 test('코스: 둘이 함께 짜고, 남은 볼 수 없다', async () => {
   secret = await reg('b', '하늘의 비밀 장소', { lat: 37.5461 })
@@ -214,35 +213,18 @@ test('약관: 필수 동의와 만 14세 확인, 위치는 따로 고른다', as
   await fails(agree('a', { age: false }), /too_young/); await fails(agree('a', { privacy: false }), /need_agree/); await fails(agree('a', { way: 'x' }), /check constraint/)
   await fails(as('a', "select set_consent('location', true)"), /need_agree/)
   await agree('a'); assert.equal((await as('a', 'select * from agreements'))[0].location_at, null)
-  await fails(as('a', 'select check_in($1, 37.5, 127, 10)', [place]), /need_location/)
   for (const k of ['a', 'b', 'c', 'd', 'e']) await agree(k, { location: true, way: 'solo' })
   assert.equal((await as('a', 'select * from agreements')).length, 1, '내 것만 보인다')
   await as('c', "select set_consent('location', false)"); assert.equal((await as('c', 'select * from agreements'))[0].location_at, null); await as('c', "select set_consent('location', true)")
   await fails(as('a', "update agreements set way = 'duo'"), /permission denied/)
 })
 
-test('방문 인증: 200m 안, 한 곳에 한 번, 하루 5곳', async () => {
-  const far = await checkIn('c', place, AT.lat + 0.003)
-  assert.equal(far.ok, false); assert.ok(far.meters > 320 && far.meters < 350)
-  assert.equal((await as('c', 'select * from checkins')).length, 0)
-  for (const [la, ln, ac] of [[AT.lat, AT.lng, 900], [NaN, AT.lng, 10], [AT.lat, AT.lng, -1], [null, null, null], [AT.lat, AT.lng, NaN]]) await fails(checkIn('c', place, la, ln, ac), /weak_gps/)
-  await fails(checkIn('c', secret, 37.5461), /not_found/)
-  assert.equal((await checkIn('a', place, AT.lat + 0.001)).ok, true)
-  await fails(checkIn('a', place), /already_checked/)
-  assert.equal((await near('a')).find(r => r.id === place).checked, true)
-  assert.equal((await near('b')).find(r => r.id === place).checked, false, '인증은 각자 한다')
-  assert.equal((await as('b', 'select * from checkins')).length, 1)
-  assert.equal((await as('c', 'select * from checkins')).length, 0)
-  assert.equal(val(await sys("select visited_on = (now() at time zone 'Asia/Seoul')::date from visits where user_id = $1 and place_id = $2", [U.a, place])), true)
-  const ended = await reg('a', '끝난 행사', { category: '팝업', ends: '2025-01-10', lat: 37.561 })
-  await fails(checkIn('a', ended, 37.561), /not_open/)
-  const more = []
-  for (let i = 0; i < 5; i++) more.push(await reg('a', '인증 ' + '가나다라마'[i], { lat: 37.565, different: true }))
-  for (const id of more.slice(0, 4)) assert.equal((await checkIn('a', id, 37.565)).ok, true)
-  await fails(checkIn('a', more[4], 37.565), /day_limit/)
-  await fails(as('a', 'insert into checkins (user_id, place_id) values ($1, $2)', [U.a, more[4]]), /permission denied/)
+test('방문 인증은 없앴다: 위치를 받는 함수가 없고, 점수를 직접 넣지 못한다', async () => {
+  assert.equal(+val(await sys("select count(*) from pg_proc where proname in ('check_in', 'check_in_here', 'set_post_points')")), 0)
+  await fails(as('a', 'insert into checkins (user_id, place_id) values ($1, $2)', [U.a, place]), /permission denied/)
   await fails(as('a', 'delete from checkins'), /permission denied/)
-  assert.ok(!Object.keys((await sys('select * from checkins'))[0]).some(k => /lat|lng/.test(k)), '위치는 남기지 않는다')
+  await sys("insert into visits (user_id, place_id, visited_on) values ($1, $2, (now() at time zone 'Asia/Seoul')::date) on conflict do nothing", [U.a, place])
+  await sys('insert into checkins (user_id, place_id) values ($1, $2)', [U.a, place]) // 예전에 인증한 기록
 })
 
 test('장소를 합치면 코스와 인증도 옮겨진다', async () => {
@@ -747,7 +729,7 @@ test('운영자 도구: 신고함, 장소 신고, 정지, 점수', async () => {
   const mk = async (k, i) => { U[k] = `00000000-0000-4000-8000-0000000021${i}`; await sys('insert into auth.users values ($1)', [U[k]]); await as(k, 'insert into profiles (id, nickname) values ($1, $2)', [U[k], '이름' + k]) }
   for (const [i, k] of ['운', '갑', '을', '병', '정'].entries()) await mk(k, 10 + i)
   await sys("select private.make_admin('이름운')"); const rpc = (k, q, p = []) => as(k, `select ${q}`, p).then(val)
-  for (const q of ['admin_reports()', 'admin_place_reports()', "admin_members('')", 'admin_points()', 'admin_counts()', 'feedback_list(true)', "save_notice('a', 'b')", 'set_post_points(false)', `suspend_member('${U['을']}', 3, 'x')`, `admin_points_of('${U['을']}')`]) await fails(as('갑', `select ${q}`), /not_found/)
+  for (const q of ['admin_reports()', 'admin_place_reports()', "admin_members('')", 'admin_points()', 'admin_counts()', 'feedback_list(true)', "save_notice('a', 'b')", `suspend_member('${U['을']}', 3, 'x')`, `admin_points_of('${U['을']}')`]) await fails(as('갑', `select ${q}`), /not_found/)
   const pl = (await sys("insert into places (source, source_id, name, category, address, sido, sigungu, lat, lng, is_public) values ('open', 'adm1', '신고 카페', '카페', '강원 양구군 1', '강원', '양구군', 38.1, 127.99, true), ('open', 'adm2', '신고카페 본점', '카페', '강원 양구군 1', '강원', '양구군', 38.101, 127.99, true) returning id")).map(r => r.id)
   const write = (k, place, open = true) => as(k, "select save_post('안녕', '{}', '2026-01-02', $1, $2, null, '', '', array['abcdefghijk'])", [open, place])
   await write('을', pl[0]); const id = (await sys('select id from posts where author_id = $1', [U['을']]))[0].id
@@ -757,7 +739,7 @@ test('운영자 도구: 신고함, 장소 신고, 정지, 점수', async () => {
   await rpc('운', "answer_report('post', $1, true)", [id]); assert.equal((await rpc('정', "feed('all')")).some(p => p.id === id), false); await rpc('운', "answer_report('post', $1, false)", [id]); assert.equal((await rpc('정', "feed('all')")).some(p => p.id === id), true); assert.equal((await rpc('운', 'admin_reports(true)')).some(x => x.item === id), true)
   // 점수: 글 점수 끄기, 한 곳만 빼기, 모두 빼기
   const own = () => sys("select team from territories where region = '강원 양구군'").then(x => x[0]?.team), team = 'u:' + U['을']
-  assert.equal(await own(), team); await rpc('운', 'set_post_points(false)'); assert.notEqual(await own(), team); await rpc('운', 'set_post_points(true)'); assert.equal(await own(), team)
+  assert.equal(await own(), team);
   await rpc('운', 'cut_points($1, $2, true)', [U['을'], pl[0]]); assert.notEqual(await own(), team); await rpc('운', 'cut_points($1, $2, false)', [U['을'], pl[0]]); await rpc('운', 'cut_points($1, null, true)', [U['을']]); assert.notEqual(await own(), team)
   assert.equal((await rpc('운', 'admin_points()')).list.find(x => x.id === U['을']).cut, true); assert.equal((await rpc('운', 'admin_points_of($1)', [U['을']])).list[0].name, '신고 카페'); await rpc('운', 'cut_points($1, null, false)', [U['을']])
   // 장소 신고

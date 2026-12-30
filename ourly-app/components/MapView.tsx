@@ -8,7 +8,7 @@ import { distance, meters } from '@/lib/course'
 import { PRICES, type Facts } from '@/lib/facts'
 import { homeOk } from '@/lib/home'
 import { errorText } from '@/lib/errors'
-import { here } from '@/lib/here'
+import { coarse, here, widen, within } from '@/lib/here'
 import { loadNaver, watchDenied, NAVER_KEY, type Maps, type Marker, type NaverMap } from '@/lib/naver'
 import { cluster, NO_FILTER, openLinks, sift, type Category, type Filter, type Place, type Stars } from '@/lib/place'
 import { createClient } from '@/lib/supabase/client'
@@ -25,7 +25,7 @@ const pinHtml = (p: Place, on: boolean, c: string) => {
   const badge = p.visited_on ? '<circle cx="25" cy="7" r="7" fill="#fff"/><path d="M21.500 7l2.500 2.500 4.500-5" fill="none" stroke="#2f7a4b" stroke-width="2.500" stroke-linecap="round"/>' : p.saved ? '<circle cx="25" cy="7" r="7" fill="#fff"/><path d="M25 11c-3.500-2.500-4.500-4-4-5.500.6-1.700 3-1.900 4 0 1-1.900 3.400-1.700 4 0 .5 1.500-.5 3-4 5.500z" fill="#cf3d68"/>' : ''
   return `<div class="mk ${on ? 'on' : ''}"><svg viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39C10 32 2 26 2 16a14 14 0 0 1 28 0c0 10-8 16-14 23Z" fill="${c}" stroke="#fff" stroke-width="2.500"/><circle cx="16" cy="16" r="5" fill="#fff"/>${badge}</svg></div>`
 }
-const status = (p: Place) => [p.closed && '문 닫음', p.checked ? '방문 인증' : p.visited_on ? '다녀온 곳' : p.saved && '저장한 곳', p.is_public ? '' : '우리만 보기'].filter(Boolean).join(' · ')
+const status = (p: Place) => [p.closed && '문 닫음', p.checked || p.visited_on ? '다녀온 곳' : p.saved && '저장한 곳', p.is_public ? '' : '우리만 보기'].filter(Boolean).join(' · ')
 
 type Spot = { address: string; lat: number; lng: number; exact: boolean }
 const NO_PLACE = '위치를 확인하지 못했어요. 브라우저의 위치 권한을 확인해주세요.'
@@ -44,15 +44,16 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   const [every, setEvery] = useState(false)
   const [f, setF] = useState<Filter>(NO_FILTER), [opened, setOpened] = useState(false), [stars, setStars] = useState<Stars>({}), [facts, setFacts] = useState<Record<string, Facts>>({}), asked = useRef(new Set<string>())
   const set = (x: Partial<Filter>) => setF(o => ({ ...o, ...x })), many = Object.keys(NO_FILTER).filter(k => f[k as keyof Filter] !== NO_FILTER[k as keyof Filter]).length
-  const [busy, start] = useTransition()
+  const [busy, start] = useTransition(), lit = useRef<{ lat: number; lng: number } | null>(null) // 내 위치. 이 화면 안에만 둔다.
 
   const loadShown = useCallback(async () => {
     const b = map.current?.getBounds()
     if (!b) return
     const n = ++ask.current, sw = b.getSW(), ne = b.getNE()
-    const { data, error } = await db.rpc('places_in', { south: sw.lat(), west: sw.lng(), north: ne.lat(), east: ne.lng(), kind, ...(every && { every }) })
+    const real = { south: sw.lat(), west: sw.lng(), north: ne.lat(), east: ne.lng() }, hide = lit.current && within(real, lit.current) // 내 위치가 보이는 동안에는 넓은 구역으로만 묻는다
+    const { data, error } = await db.rpc('places_in', { ...(hide ? widen(real) : real), kind, ...(every && { every }) })
     if (n !== ask.current) return // 늦게 온 답은 버린다
-    if (error) setSay({ error: errorText(error) }); else setShown(data as Place[])
+    if (error) setSay({ error: errorText(error) }); else setShown(hide ? (data as Place[]).filter(p => within(real, p)) : data as Place[])
   }, [db, kind, every])
   const loadOurs = useCallback(async () => {
     const { data, error } = await db.rpc('our_places')
@@ -98,7 +99,7 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
     let gone = false
     const t = setTimeout(async () => {
       const c = map.current?.getCenter()
-      const [{ data, error }, near] = await Promise.all([db.rpc('search_places', { q: word, ...(c ? { near_lat: c.lat(), near_lng: c.lng() } : {}) }), /(로|길|동|읍|면|리)( |\d|$)/.test(word) ? db.rpc('find_address', { q: word }) : { data: [] }])
+      const [{ data, error }, near] = await Promise.all([db.rpc('search_places', { q: word, ...(c ? { near_lat: coarse(c.lat()), near_lng: coarse(c.lng()) } : {}) }), /(로|길|동|읍|면|리)( |\d|$)/.test(word) ? db.rpc('find_address', { q: word }) : { data: [] }])
       if (!gone) { if (error) setSay({ error: errorText(error) }); setFound((data ?? []) as Place[]); setSpots(((near.data ?? []) as Spot[]).slice(0, 3)) }
     }, 300)
     return () => { gone = true; clearTimeout(t) }
@@ -144,18 +145,9 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
     const at = new m.LatLng(c.latitude, c.longitude)
     meMark.current?.setMap(null)
     meMark.current = new m.Marker({ map: v, position: at, clickable: false, icon: { content: '<div class="me"></div>', anchor: new m.Point(13, 13) } })
+    lit.current = { lat: c.latitude, lng: c.longitude }
     v.morph(at, 16)
   }
-  // 위치는 거리를 확인할 때만 보내고 저장하지 않는다.
-  const checkIn = async (p: Place): Promise<State> => {
-    if (!geo) { setWantGeo(true); return { error: '위치정보 이용에 먼저 동의해주세요. 위에 안내가 있어요.' } }
-    const c = await here()
-    if (!c) return { error: NO_PLACE }
-    const { data, error } = await db.rpc('check_in', { place: p.id, lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })
-    if (error) return { error: errorText(error) }
-    return data.ok ? { ok: '방문을 인증했어요! 이 동네 점령 점수에 들어갔어요.' } : { error: `장소에서 약 ${distance(data.meters)} 떨어져 있어요. 200m 안에서 다시 눌러주세요.` }
-  }
-
   const list = sift((found ?? (view === 'map' ? shown : ours)).filter(p => !kind || p.category === kind), f, stars, at, meters, facts)
   const star = (p: Place) => stars[p.id] && <span className="star" aria-label={`별점 ${stars[p.id][0]}점, ${stars[p.id][1]}팀`}>★ {stars[p.id][0].toFixed(1)}</span>
   return (
@@ -178,13 +170,13 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
         {ready !== 'ok' && <div className="msg"><p>{ready === 'wait' ? '지도를 불러오는 중이에요…' : '지도를 불러오지 못했어요.'}</p>{ready === 'fail' && <p className="s">{NAVER_KEY ? '네이버 클라우드에 이 주소가 등록됐는지 확인해주세요.' : '네이버 지도 키를 아직 넣지 않았어요.'} 검색과 우리 장소는 쓸 수 있어요.</p>}</div>}
         {adding && <svg className="aim" width="40" height="50" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39C10 32 2 26 2 16a14 14 0 0 1 28 0c0 10-8 16-14 23Z" fill="#cf3d68" stroke="#fff" strokeWidth="2.500" /><circle cx="16" cy="16" r="5" fill="#fff" /></svg>}
       </div>
-      {wantGeo && <div className="note stack" role="alert" ref={e => e?.scrollIntoView({ block: 'center' })}><p><b>위치정보 이용에 동의할까요?</b><br />내 위치 보기와 방문 인증 거리 확인에만 쓰고, 좌표는 저장하지 않아요. <a href="/legal/location" target="_blank" rel="noopener">자세히 보기</a></p><div className="row"><button type="button" className="go" onClick={allow}>동의하기</button><button type="button" onClick={() => setWantGeo(false)}>안 할래요</button></div></div>}
+      {wantGeo && <div className="note stack" role="alert" ref={e => e?.scrollIntoView({ block: 'center' })}><p><b>위치정보 이용에 동의할까요?</b><br />지도에서 내 위치를 볼 때만 쓰고, 휴대폰 밖으로 저장하거나 보내지 않아요. <a href="/legal/location" target="_blank" rel="noopener">자세히 보기</a></p><div className="row"><button type="button" className="go" onClick={allow}>동의하기</button><button type="button" onClick={() => setWantGeo(false)}>안 할래요</button></div></div>}
       {say.error && <p className="err" role="alert">{say.error}</p>}
       {say.ok && <p className="s" role="status">{say.ok}</p>}
       {adding ? <AddPlace onMove={(lat, lng) => { const m = maps.current, v = map.current; if (m && v) { v.setCenter(new m.LatLng(lat, lng)); if (v.getZoom() < 18) v.setZoom(18); box.current?.scrollIntoView({ block: 'nearest' }) } }} at={at} center={() => { const v = map.current; return v && v.getZoom() >= 16 ? { lat: v.getCenter().lat(), lng: v.getCenter().lng() } : null }} onClose={() => setAdding(false)}
         onDone={async id => { setAdding(false); setSay({ ok: '우리 지도에 추가했어요.' }); await reload(); const { data } = await db.rpc('our_places'); setPick((data as Place[] | null)?.find(p => p.id === id) ?? null) }}
         onUse={id => act(() => setSaved(id, true).then(r => { if (!r.error) setAdding(false); return r }))} />
-        : pick && <><PlaceCard key={pick.id} facts={facts[pick.id]} reFacts={() => loadFacts([pick.id])} place={pick} linked={linked} today={today} busy={busy} near={shown} act={act} checkIn={checkIn} close={() => setPick(null)} remove={() => start(async () => { const r = await deletePlace(pick.id); if (r.error) { setSay(r); return } setPick(null); setSay(r); await reload(); router.refresh() })} />
+        : pick && <><PlaceCard key={pick.id} facts={facts[pick.id]} reFacts={() => loadFacts([pick.id])} place={pick} linked={linked} today={today} busy={busy} near={shown} act={act} close={() => setPick(null)} remove={() => start(async () => { const r = await deletePlace(pick.id); if (r.error) { setSay(r); return } setPick(null); setSay(r); await reload(); router.refresh() })} />
           <BucketCard key={`b${pick.id}`} place={pick.id} us={us} today={today} onSaved={day => { setPick(p => p && { ...p, saved: true, visited_on: p.visited_on ?? (day || null) }); reload(); router.refresh() }} />
           <ReviewBox key={`r${pick.id}${pick.is_public}`} place={pick} rep={rep} linked={linked} today={today} onSaved={day => { setPick(p => p && { ...p, visited_on: p.visited_on ?? day }); reload(); router.refresh() }} /><PostNotes key={`p${pick.id}`} place={pick.id} title="피드에서 온 후기" /></>}
       {!adding && !pick && !found && addr && <><div className="row sp"><p><span className="s">찾은 주소</span><br /><b>{addr}</b></p><button type="button" onClick={() => setAddr('')}>닫기</button></div><PostNotes key={addr} q={addr} title="이 주소의 피드 후기" /></>}
@@ -201,8 +193,8 @@ export function MapView({ us, linked, rep, located, today, first = null, kindAt 
   )
 }
 
-type CardProps = { facts?: Facts; reFacts: () => void; place: Place; linked: boolean; today: string; busy: boolean; near: Place[]; act: (f: () => Promise<State>, change?: (p: Place) => Place) => void; checkIn: (p: Place) => Promise<State>; close: () => void; remove: () => void }
-function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, checkIn, close, remove }: CardProps) {
+type CardProps = { facts?: Facts; reFacts: () => void; place: Place; linked: boolean; today: string; busy: boolean; near: Place[]; act: (f: () => Promise<State>, change?: (p: Place) => Place) => void; close: () => void; remove: () => void }
+function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, close, remove }: CardProps) {
   const links = openLinks(p), [date, setDate] = useState(p.visited_on ?? today), [more, setMore] = useState(false), [until, setUntil] = useState(''), [same, setSame] = useState('')
   const { shown: kinds, of } = useKinds(), [canKind, setCanKind] = useState(false), [kinding, setKinding] = useState(false)
   useEffect(() => { createClient().rpc('can_set_kind', { place: p.id }).then(({ data }) => setCanKind(data === true)) }, [p.id])
@@ -220,11 +212,10 @@ function PlaceCard({ facts, reFacts, place: p, linked, today, busy, near, act, c
       <button type="button" className={p.saved ? '' : 'go'} disabled={busy} onClick={() => act(() => setSaved(p.id, !p.saved), x => ({ ...x, saved: !p.saved }))}>{p.saved ? '저장 취소' : '저장하기'}</button>
       <div className="two"><Link className="btn" href={`/courses?add=${p.id}`}>데이트 코스에 담기</Link>{p.closed ? null : <Link className="btn" href={`/calendar?place=${p.id}`}>일정 잡기</Link>}</div>
       <Link className="btn" href={`/feed?new=1&place=${p.id}`}>여기서 찍은 사진 올리기</Link>
-      {!p.closed && (p.checked ? <p className="s">방문 인증을 마친 곳이에요.</p> : <div className="stack" style={{ gap: 4 }}><button type="button" disabled={busy} onClick={() => act(() => checkIn(p), x => ({ ...x, checked: true, visited_on: x.visited_on ?? today }))}>{busy ? '잠시만요…' : '현장에서 방문 인증'}</button><p className="s">장소 200m 안에서 인증돼요. 위치는 거리를 확인할 때만 쓰고 저장하지 않아요.</p></div>)}
       <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1 }}>다녀온 날<input type="date" value={date} max={today} onChange={e => setDate(e.target.value)} /></label><button type="button" disabled={busy || !date} onClick={() => act(() => setVisit(p.id, date), x => ({ ...x, visited_on: date }))}>{p.visited_on ? '바꾸기' : '다녀왔어요'}</button></div>
       {p.visited_on && <button type="button" className="link" disabled={busy} onClick={() => act(() => setVisit(p.id, ''), x => ({ ...x, visited_on: null }))}>내 방문일 지우기</button>}
       {p.ours && linked && <button type="button" disabled={busy} onClick={() => { if (p.is_public || homeOk([p])) act(() => publish(p.id, !p.is_public)) }}>{p.is_public ? '공개 내리기' : '모두에게 공개하기'}</button>}
-      {mine && (asking ? <div className="stack note"><p>이 장소를 지울까요? {linked ? '둘이' : '내가'} 남긴 방문일, 방문 인증, 후기, 버킷 기록과 코스에 담긴 것도 함께 사라져요. 되돌릴 수 없어요.</p><div className="row"><button type="button" className="go" disabled={busy} onClick={remove}>{busy ? '잠시만요…' : '지우기'}</button><button type="button" onClick={() => ask(false)}>취소</button></div></div> : <button type="button" className="link" onClick={() => ask(true)}>잘못 추가했어요, 장소 지우기</button>)}
+      {mine && (asking ? <div className="stack note"><p>이 장소를 지울까요? {linked ? '둘이' : '내가'} 남긴 방문일, 후기, 버킷 기록과 코스에 담긴 것도 함께 사라져요. 되돌릴 수 없어요.</p><div className="row"><button type="button" className="go" disabled={busy} onClick={remove}>{busy ? '잠시만요…' : '지우기'}</button><button type="button" onClick={() => ask(false)}>취소</button></div></div> : <button type="button" className="link" onClick={() => ask(true)}>잘못 추가했어요, 장소 지우기</button>)}
       {p.is_public && <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>정보가 다른가요?</button>}
       {more && <div className="stack"><div className="row"><button type="button" disabled={busy} onClick={() => act(() => report(p.id, 'closed'))}>문을 닫았어요</button><button type="button" disabled={busy} onClick={() => act(() => report(p.id, 'wrong'))}>이름이나 위치가 달라요</button></div>
         {p.ends_on && <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}><label style={{ flex: 1 }}>끝나는 날이 달라요<input type="date" value={until} min="2020-01-01" onChange={e => setUntil(e.target.value)} /></label><button type="button" disabled={busy || !until} onClick={() => act(async () => { const { error } = await createClient().rpc('report_dates', { place: p.id, ends: until }); return error ? { error: errorText(error) } : { ok: '알려주셔서 고마워요. 확인되면 날짜가 바뀌어요.' } })}>알리기</button></div>}

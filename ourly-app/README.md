@@ -1,13 +1,13 @@
 # Ourly
 
-둘만의 기록을 쌓고 데이트 코스를 짜는 앱이에요. 이 버전에는 로그인, 내 정보와 캐릭터, 커플 초대, 디데이, 기념일, 대표자 변경, 연결 끊기, 회원 탈퇴, 지도와 장소, 코스, 현장 방문 인증, 버킷리스트, 캘린더, 데이트 뽑기, 스탬프, 통계가 들어 있어요. 연결하지 않은 사람도 지도에서 장소를 찾고 저장할 수 있어요.
+둘만의 기록을 쌓고 데이트 코스를 짜는 앱이에요. 이 버전에는 로그인, 내 정보와 캐릭터, 커플 초대, 디데이, 기념일, 대표자 변경, 연결 끊기, 회원 탈퇴, 지도와 장소, 코스, 버킷리스트, 캘린더, 데이트 뽑기, 스탬프, 통계가 들어 있어요. 연결하지 않은 사람도 지도에서 장소를 찾고 저장할 수 있어요.
 
 ## 처음 켜기
 
 Node.js 20.9 이상과 Supabase 계정이 필요해요.
 
 1. **Supabase 프로젝트 만들기.** 지역은 서울(Seoul)을 고르세요.
-2. **데이터 구조 넣기.** Supabase의 SQL Editor에 `supabase/migrations`의 `0001_core.sql`, `0002_categories.sql`, `0003_places.sql`, `0004_courses.sql`, `0005_bucket.sql`, `0006_bucket_categories.sql`, `0007_map_pins.sql`, `0008_feed_reviews.sql`, `0009_territory_social.sql`을 순서대로 붙여넣고 Run을 누르세요. 파일마다 한 번만 실행하면 돼요. 이미 일부를 넣었다면 그다음 번호부터 실행하세요.
+2. **데이터 구조 넣기.** Supabase의 SQL Editor에 `supabase/migrations`의 `0001_core.sql`, `0002_categories.sql`, `0003_places.sql`, `0004_courses.sql`, `0005_bucket.sql`, `0006_bucket_categories.sql`, `0007_map_pins.sql`, `0008_feed_reviews.sql`, `0009_territory_social.sql`, `0010_profile_look.sql`, `0011_place_tools.sql`, `0012_agreements.sql`, `0013_our_page.sql`, `0014_rank_page.sql`, `0015_our_map.sql`, `0016_inquiries.sql`, `0017_place_requests.sql`, `0018_town_map.sql`, `0019_place_kinds.sql`, `0020_our_days.sql`, `0021_bucket_todos.sql`을 순서대로 붙여넣고 Run을 누르세요. 파일마다 한 번만 실행하면 돼요. 이미 일부를 넣었다면 그다음 번호부터 실행하세요.
 3. **연결 정보 넣기.** `.env.example`을 복사해 `.env.local`을 만들고, Supabase의 API Keys 화면에서 Project URL과 Publishable key를 넣으세요. 앱에서는 Secret key를 쓰지 않아요. 아래 장소 불러오기를 할 때 내 컴퓨터에서만 써요.
 4. **돌아올 주소 등록.** Supabase의 Authentication > URL Configuration에서 Site URL을 `http://localhost:3000`으로, Redirect URLs에 `http://localhost:3000/auth/callback**`을 넣으세요.
 5. **실행.**
@@ -57,13 +57,11 @@ from place_reports r join places a on a.id = r.place_id left join places b on b.
 select private.merge_places('없앨 장소 id', '남길 장소 id');
 ```
 
-## 코스와 방문 인증
+## 코스와 내 위치
 
 - 코스는 만든 사람 것이에요. 연결한 동안에는 둘 다 보고 고칠 수 있고, 연결을 끊으면 만든 사람에게만 남아요.
-- 방문 인증은 장소 200m 안에서, 한 장소에 한 번, 하루 5곳까지 돼요. 직접 적는 방문일과는 다른 기록이고, 나중에 점령 점수는 방문 인증으로만 계산해요.
-- 위치는 거리를 계산할 때만 쓰고 표에 저장하지 않아요. 휴대폰이 보낸 위치는 꾸며낼 수 있어서, 점수를 열 때는 이상한 활동을 따로 살펴야 해요.
+- 방문 인증은 0039에서 없앴어요. 회원의 위치는 서버로 받지 않고, 지도에서 내 위치를 볼 때 휴대폰 안에서만 써요.
 - 위치 확인은 `https` 주소와 `localhost`에서만 돼요. 휴대폰에서 시험하려면 Vercel에 올린 주소로 여세요.
-- 회원의 위치를 받는 기능이라 실제로 열기 전에 위치기반서비스 신고 대상인지 확인하고, 약관에 위치 이용 내용을 넣어야 해요.
 
 ## 버킷리스트
 
@@ -82,8 +80,14 @@ select private.merge_places('없앨 장소 id', '남길 장소 id');
 
 ## 지역 점령
 
-- 방문 인증 10점, 장소를 적은 공개 글이 받은 좋아요 1점(글마다 30점까지)이 쌓여요. 연결한 회원은 둘이 한 팀이에요. 규칙은 `0009_territory_social.sql`의 `private.scores`에 있어요.
-- 휴대폰이 보낸 위치는 꾸며낼 수 있어요. 한 사람이 짧은 시간에 먼 곳을 여러 번 인증했는지 가끔 `checkins`를 살펴보세요. 잘못된 인증은 SQL Editor에서 지우면 점수와 주인이 다시 계산돼요.
+- 장소를 넣은 피드 글 10점(같은 장소는 한 번, 하루 5개까지), 장소를 적은 공개 글이 받은 좋아요 1점(글마다 30점까지)이 쌓여요. 연결한 회원은 둘이 한 팀이에요. 규칙은 `0009_territory_social.sql`의 `private.scores`에 있어요.
+- 예전에 방문 인증으로 얻은 점수는 `checkins`에 그대로 남아요. 이상한 점수는 관리자 탭의 점수 메뉴에서 빼요.
+
+## 약관
+
+- 문구는 `lib/legal.ts`에 있어요. 다른 사람에게 열기 전에 전문가 확인을 받으세요. 운영자 이름과 문의 이메일은 환경 변수 `NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`에 넣어요.
+- `TERMS_DATE`를 올리면 모든 회원에게 다시 동의를 받아요.
+- 회원의 위치를 받는 기능이 있어서 위치기반서비스사업 신고 대상인지 확인해야 해요.
 
 ## 카카오 로그인
 
@@ -104,7 +108,7 @@ select private.merge_places('없앨 장소 id', '남길 장소 id');
 
 ## 30일 지난 기록 지우기
 
-연결을 끊으면 함께 쓴 기념일과 버킷 후기는 30일 뒤부터 아무도 볼 수 없어요. 각자 저장한 장소와 방문일은 계속 남아요. 내가 만든 코스와 방문 인증도 남아요. 실제로 지우려면 Supabase의 Integrations에서 Cron을 켜고 SQL Editor에서 한 번 실행하세요.
+연결을 끊으면 함께 쓴 기념일과 버킷 후기는 30일 뒤부터 아무도 볼 수 없어요. 각자 저장한 장소와 방문일은 계속 남아요. 내가 만든 코스도 남아요. 실제로 지우려면 Supabase의 Integrations에서 Cron을 켜고 SQL Editor에서 한 번 실행하세요.
 
 ```sql
 select cron.schedule('ourly-purge', '10 19 * * *', 'select private.purge_ended_couples()');

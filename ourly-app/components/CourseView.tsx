@@ -80,7 +80,7 @@ function Detail({ c, linked, today, busy, say, act, edit, back }: DetailProps) {
       {routeLink(c.stops) && <><a className="btn" href={routeLink(c.stops)} target="_blank" rel="noopener noreferrer">카카오맵에서 전체 길 보기</a><p className="s">지도의 선은 가는 순서예요. 이동 시간은 거리로 어림한 것이라 실제와 다를 수 있어요.</p></>}
       <section className="card"><h2>방문 순서</h2>
         {c.stops.length ? <ol className="stops">{c.stops.map((s, i) => { const l = openLinks(s), no = c.done_on ? '' : problem(s, c.on_date ?? today); return (
-          <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${legText(c.stops[i - 1], s)}`, s.checked && '방문 인증'].filter(Boolean).join(' · ')}</span>{no && <><br /><span className="err">{no}</span></>}
+          <li key={s.id}><span className="cl">{i + 1}</span><span className="x"><b>{s.name}</b><br /><span className="s">{[of(s.category).label, i > 0 && `앞 장소에서 ${legText(c.stops[i - 1], s)}`].filter(Boolean).join(' · ')}</span>{no && <><br /><span className="err">{no}</span></>}
             <span className="row"><a href={l.naver} target="_blank" rel="noopener noreferrer">네이버 지도</a><a href={l.kakao} target="_blank" rel="noopener noreferrer">카카오맵</a></span></span></li>) })}</ol> : <p className="s">담긴 장소가 없어졌어요. 코스를 고쳐 새 장소를 담아주세요.</p>}
         <div className="two"><button type="button" onClick={edit}>고치기</button><button type="button" onClick={share}>공유하기</button></div>
         {copied && <p className="s" role="status">{copied}</p>}

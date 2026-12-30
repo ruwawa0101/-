@@ -35,7 +35,7 @@ export function Join({ next, invited, again }: { next: string; invited: boolean;
         <label className="check every"><input type="checkbox" checked={all} onChange={e => { setErr(''); const v = e.target.checked; setOk({ age: v, terms: v, privacy: v, location: v, marketing: v }) }} /><b>모두 동의</b></label>
         {ROWS.map(([k, name, must, doc]) => <div key={k} className="term"><label className="check"><input type="checkbox" checked={ok[k]} onChange={e => { setErr(''); setOk({ ...ok, [k]: e.target.checked }) }} /><span>{name} <span className="s">{must ? '(필수)' : '(선택)'}</span></span></label>
           {doc && <details><summary>내용 보기</summary><p>{DOCS[doc].short}</p><a href={`/legal/${doc}`} target="_blank" rel="noopener">전체 내용 열기</a></details>}</div>)}
-        <p className="s">선택 항목은 동의하지 않아도 가입할 수 있어요. 위치에 동의하지 않으면 내 위치 보기와 방문 인증만 쓸 수 없어요.</p>
+        <p className="s">선택 항목은 동의하지 않아도 가입할 수 있어요. 위치에 동의하지 않으면 내 위치 보기만 쓸 수 없어요.</p>
         {err && <p className="err" role="alert">{err}</p>}
         <div className="row"><button className="go" disabled={busy}>{busy ? '잠시만요…' : '동의하고 시작하기'}</button>{!invited && !again && <button type="button" onClick={() => { setWay(null); setErr('') }}>뒤로</button>}</div>
       </form>
