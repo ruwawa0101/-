@@ -204,4 +204,4 @@ select:not([multiple]),.choose{appearance:none;-webkit-appearance:none;backgroun
 :is(:root[data-skin=white],:root[data-skin=mono],:root[data-skin=cream],:root[data-skin=mist]) :is(button.go,.btn.go){box-shadow:none}
 .skins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px}.skins button,.skins button[aria-pressed=true]{flex-direction:column;gap:6px;padding:0;min-height:0;background:none;color:var(--ink);font-size:14px;border-radius:18px;white-space:nowrap}.skins span{display:grid;place-items:center;width:100%;height:56px;border:2px solid var(--line);border-radius:18px}.skins i{width:26px;height:14px;border-radius:9px}.skins button[aria-pressed=true] span{outline:3px solid var(--red);outline-offset:1px}
 :root[data-skin] .tabbar button span{background:var(--red);color:var(--on)}
-:root[data-skin] .tabbar{background:var(--card)}:root[data-skin] .tabbar button>span{box-shadow:0 4px 12px color-mix(in srgb,var(--red) 30%,transparent)}
+:root[data-skin] .tabbar{background:linear-gradient(var(--card),var(--card)),var(--bg)}:root[data-skin] .tabbar button>span{box-shadow:0 4px 12px color-mix(in srgb,var(--red) 30%,transparent)}
