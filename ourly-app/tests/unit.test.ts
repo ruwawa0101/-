@@ -261,3 +261,9 @@ test('내 위치가 보일 때는 넓은 구역으로만 장소를 묻는다', a
   assert.deepEqual(a, b, '1km 떨어진 두 사람이 같은 구역을 묻는다'); assert.ok(within(a, { lat: 37.57, lng: 127.03 })); assert.ok(a.north - a.south >= .03 && a.east - a.west >= .03)
   assert.equal(coarse(37.57), coarse(37.579)); assert.ok(Math.abs(coarse(37.57) - 37.57) <= .015)
 })
+
+test('사진 넘기기: 한 장씩만, 천천히 끌어도 넘어간다', async () => {
+  const { axisOf, nextSlide } = await import('../lib/swipe.ts')
+  assert.deepEqual([nextSlide(0, 80, 390, 2700, 3), nextSlide(0, 30, 390, 60, 3), nextSlide(0, 900, 390, 100, 3), nextSlide(0, 30, 390, 900, 3), nextSlide(0, -200, 390, 200, 3), nextSlide(2, 200, 390, 200, 3), nextSlide(1, -200, 390, 200, 3)], [1, 1, 1, 0, 0, 2, 0])
+  assert.deepEqual([axisOf(3, 3), axisOf(-12, 4), axisOf(10, 11), axisOf(4, 20)], ['', 'x', 'x', 'y'])
+})

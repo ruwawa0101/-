@@ -147,7 +147,7 @@ label.check input{flex:none}
 /* 사진 넘기기 */
 .slidebox{position:relative;margin:0 -16px}.slidebox .slides{margin:0}.slidebox button{position:absolute;top:50%;translate:0 -50%;width:44px;min-height:44px;height:44px;padding:0 0 4px;border-radius:50%;background:#fffd;color:#5b4046;font-size:calc(28px*var(--ts)*var(--hs));line-height:1;box-shadow:0 1px 6px #0003}.slidebox .prev{left:10px}.slidebox .next{right:10px}
 .slidebox .count{position:absolute;right:12px;top:12px;background:#0008;color:#fff;font-size:calc(13px*var(--ts));line-height:26px;padding:0 10px;border-radius:99px;pointer-events:none}.slidebox .dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}.dots i{width:7px;height:7px;border-radius:50%;background:#fff9;box-shadow:0 0 3px #0005}.dots .on{background:#fff;width:18px;border-radius:9px}
-@media (hover:none){.slidebox button{display:none}}
+@media (hover:none){.slidebox button{width:34px;min-height:34px;height:34px;font-size:calc(22px*var(--ts)*var(--hs));background:#fffb}.slidebox button::after{content:"";position:absolute;inset:-6px}}
 @media (hover:hover){.slides,.chips,.kinds,.ideas,.minis{cursor:grab}}
 .lk{white-space:nowrap}.lk i{font-style:normal;color:#e0557f}
 .tick{flex:none;width:44px;height:48px;min-height:48px;padding:0;background:none!important;display:grid;place-items:center}

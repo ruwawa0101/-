@@ -1,14 +1,14 @@
 'use client'
 import { useEffect } from 'react'
 
-/** 옆으로 미는 줄(사진, 종류, 추천)을 마우스로 끌어 넘기게 한다. 휴대폰에서는 사진만 맡아서, 세게 밀어도 한 장씩 넘긴다. 위아래로 미는 것은 화면 스크롤에 맡긴다(CSS의 touch-action). */
+/** 옆으로 미는 줄(사진, 종류, 추천)을 마우스로 끌어 넘기게 한다. 손가락으로 사진을 넘기는 것은 Slides가 맡는다. */
 export function DragScroll() {
   useEffect(() => {
     let e0: HTMLElement | null = null, x = 0, left = 0, from = 0, t0 = 0, id = 0, moved = false, timer = 0, going: { el: HTMLElement; to: number } | null = null
     const free = (el: HTMLElement) => { el.style.scrollSnapType = ''; el.style.userSelect = '' }
     const down = (e: PointerEvent) => {
-      if (e.button || !e.isPrimary) return
-      const el = (e.target as Element).closest<HTMLElement>(e.pointerType === 'mouse' ? '.slides,.chips,.kinds,.ideas,.minis' : '.slides')
+      if (e.button || e.pointerType !== 'mouse') return
+      const el = (e.target as Element).closest<HTMLElement>('.slides,.chips,.kinds,.ideas,.minis')
       if (!el || el.scrollWidth <= el.clientWidth + 1) return
       e0 = el; id = e.pointerId; x = e.clientX; left = el.scrollLeft; t0 = e.timeStamp; moved = false
       // 아직 넘어가는 중에 또 밀면, 가려던 사진에서 한 장 더 간다.
