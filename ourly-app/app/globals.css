@@ -277,3 +277,8 @@ select:not([multiple]),.choose{appearance:none;-webkit-appearance:none;backgroun
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* 세게 밀어도 사진은 한 장씩, 하나씩 보기의 글은 한 개씩 넘어간다. */
 .slides>*,.oneby .post{scroll-snap-stop:always}.slides{touch-action:pan-y pinch-zoom}
+/* 아이폰의 날짜·시간 칸은 기본 폭보다 줄지 않아 옆으로 넘친다. 기본 모양을 끄고 자리에 맞춘다. */
+input:is([type=date],[type=time]){-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;text-align:left}
+input:is([type=date],[type=time])::-webkit-date-and-time-value{text-align:left;margin:0}
+.two>*,label:has(>input:is([type=date],[type=time])){min-width:0}.two.when input{padding-left:14px;padding-right:10px}
+:root:is([data-text=big],[data-text=huge]) .two.when{grid-template-columns:1fr}
