@@ -32,8 +32,8 @@ export function wayOf(a: Leg, b: Leg, picked: Ways): { way: Way; min: number } |
 }
 export const wayText = (w: { way: Way; min: number }) => `${WAYS.find(([k]) => k === w.way)![1]} ${long(w.min)}`
 /** 고른 방법대로 더한 하루 이동 시간 */
-export function dayTotal(l: Leg[], picked: Ways) {
-  const n = l.slice(1).flatMap((s, i) => s.id === l[i].id ? [] : [wayOf(l[i], s, picked)])
+export function dayTotal(l: { a: Leg; b: Leg }[], picked: Ways) {
+  const n = l.map(x => wayOf(x.a, x.b, picked))
   return !n.length || n.includes(null) ? '' : `이동 약 ${long(n.reduce((a, x) => a + x!.min, 0))}`
 }
 /** '걸어서 약 12분 · 차로 약 6분'. 가까우면 걷는 시간만 */

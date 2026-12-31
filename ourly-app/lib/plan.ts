@@ -1,7 +1,8 @@
+import { withThumbs } from './feed.ts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** 데이트 일정. at이 비어 있으면 하루 종일이다. */
-export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean; kind?: string; area?: string } | null }
+export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; photos?: string[]; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean; kind?: string; area?: string } | null }
 /** 그날 코스 공개 예약. done이면 공개했고, short면 장소가 모자라 공개하지 않았다. */
 export type Share = { day: string; after: number; title: string; state: 'wait' | 'done' | 'short'; course: string | null }
 /** [몇 분 전, 이름, 시간을 정했을 때만, 시간을 비웠을 때만] */
@@ -44,4 +45,18 @@ export async function withSpots(db: SupabaseClient, plans: Plan[]): Promise<Plan
   if (!ids.length) return plans
   const { data } = await db.from('places').select('id, category, sido, sigungu, address').in('id', ids.slice(-150)), m = new Map((data ?? []).map(x => [x.id as string, x]))
   return plans.map(p => { const x = p.place && m.get(p.place.id); return x ? { ...p, place: { ...p.place!, kind: x.category, area: areaOf(x) } } : p })
+}
+
+type Spot = NonNullable<Plan['place']>
+/** 시간 순서로 이어지는 구간. 위치를 모르는 집이 사이에 있으면 앞뒤를 잇지 않는다. key는 도착하는 일정 */
+export function legsOf(list: Plan[]): { key: string; a: Spot; b: Spot }[] {
+  const out: { key: string; a: Spot; b: Spot }[] = []; let a: Spot | null = null
+  for (const p of list) { if (atHome(p)) a = null; else if (p.place) { if (a && a.id !== p.place.id) out.push({ key: p.id, a, b: p.place }); a = p.place } }
+  return out
+}
+/** 일정에서 빠진 사진 파일을 지운다. 실패하면 다음에 다시 한다. */
+export async function sweep(db: SupabaseClient) {
+  const { data } = await db.rpc('photo_trash'), l = (data ?? []) as string[]
+  if (!l.length) return
+  await db.storage.from('photos').remove(withThumbs(l)); await db.rpc('photo_trash')
 }

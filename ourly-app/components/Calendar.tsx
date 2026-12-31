@@ -7,7 +7,7 @@ import { addDays, korean, type Upcoming } from '@/lib/dates'
 import { cells, googleLink, monthMarks, weekOf, nextMonth, type Mark } from '@/lib/recent'
 import { errorText } from '@/lib/errors'
 import { getHome } from '@/lib/home'
-import { atHome, clock, inTime, withHome, type Plan, type Share } from '@/lib/plan'
+import { atHome, clock, inTime, legsOf, sweep, withHome, type Plan, type Share } from '@/lib/plan'
 import { createClient } from '@/lib/supabase/client'
 import { ActionForm } from './ActionForm'
 import { dayTotal, routeLink } from '@/lib/travel'
@@ -19,21 +19,21 @@ import { useKinds } from './Kinds'
 import { Timeline } from './Timeline'
 import { PlanForm } from './PlanForm'
 
-type Props = { source: Parameters<typeof monthMarks>[0]; today: string; adding: boolean; focus?: string; at: { id: string; name: string } | null; ours: { id: string; name: string }[]; linked: boolean; rep: boolean; shares: Share[]; main: 'since' | 'wed'; next: Upcoming[] }
+type Props = { uid: string; source: Parameters<typeof monthMarks>[0]; today: string; adding: boolean; focus?: string; at: { id: string; name: string } | null; ours: { id: string; name: string }[]; linked: boolean; rep: boolean; shares: Share[]; main: 'since' | 'wed'; next: Upcoming[] }
 const KIND: Record<Mark['kind'], string> = { plan: '데이트 일정', day: '기념일', course: '코스', visit: '다녀온 곳' }
-export function Calendar({ source, today, adding, focus, at, ours, linked, rep, shares, main, next }: Props) {
+export function Calendar({ uid, source, today, adding, focus, at, ours, linked, rep, shares, main, next }: Props) {
   const [ym, setYm] = useState((focus ?? today).slice(0, 7)), [day, setDay] = useState(focus ?? today), form = useRef<HTMLDivElement>(null), router = useRouter()
   const [edit, setEdit] = useState<Plan | 'new' | null>(adding ? 'new' : null), [spot, setSpot] = useState(at), [asking, ask] = useState(''), [say, setSay] = useState(''), [err, setErr] = useState('')
   const { of } = useKinds(), where = (id?: string) => source.plans?.find(p => p.id === id)
   const [picked] = useWays(), [home, setHome] = useState<ReturnType<typeof getHome>>(null)
-  useEffect(() => setHome(getHome()), [])
+  useEffect(() => { setHome(getHome()); sweep(createClient()).catch(() => {}) }, [])
   const [full, setFull] = useFold('cal-month', true), [seeMap, setSeeMap] = useFold('cal-map', true)
-  const marks = full ? monthMarks(source, ym) : Object.assign({}, ...[...new Set(weekOf(day).map(d => d.slice(0, 7)))].map(m => monthMarks(source, m))) as ReturnType<typeof monthMarks>, list = marks[day] ?? [], plans = inTime(list.flatMap(m => m.plan ?? [])), rest = list.filter(m => !m.plan), stops = plans.flatMap(p => p.place ?? []), route = routeLink(stops), all = withHome(plans, home).flatMap(p => p.place ?? []), moves = dayTotal(all, picked)
+  const marks = full ? monthMarks(source, ym) : Object.assign({}, ...[...new Set(weekOf(day).map(d => d.slice(0, 7)))].map(m => monthMarks(source, m))) as ReturnType<typeof monthMarks>, list = marks[day] ?? [], plans = inTime(list.flatMap(m => m.plan ?? [])), rest = list.filter(m => !m.plan), stops = plans.flatMap(p => p.place ?? []), route = routeLink(stops), moves = dayTotal(legsOf(withHome(plans, home)), picked), stay = plans.some(atHome)
   useEffect(() => { if (adding) { setEdit('new'); setSpot(at) } }, [adding, at?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (edit) form.current?.scrollIntoView({ block: 'start' }) }, [edit])
   // 앱 안에서 알림을 눌러 다른 일정으로 넘어올 때도 그날을 보여준다.
   useEffect(() => { if (focus) { setYm(focus.slice(0, 7)); setDay(focus) } }, [focus])
-  const erase = async (id: string) => { const { error } = await createClient().rpc('delete_plan', { plan: id }); ask(''); if (error) setErr(errorText(error)); else { setErr(''); setSay('일정을 지웠어요.'); router.refresh() } }
+  const erase = async (id: string) => { const { error } = await createClient().rpc('delete_plan', { plan: id }); ask(''); if (error) setErr(errorText(error)); else { setErr(''); setSay('일정을 지웠어요.'); router.refresh(); sweep(createClient()).catch(() => {}) } }
   // 접으면 고른 날이 있는 한 주만 보이고, 화살표는 한 주씩 넘긴다.
   const week = full ? cells(ym) : weekOf(day)
   const go = (n: number) => { if (!full) { const d = addDays(day, n * 7); setYm(d.slice(0, 7)); setDay(d); return } const next = nextMonth(ym, n); setYm(next); setDay(today.startsWith(next) ? today : `${next}-01`) }
@@ -46,7 +46,7 @@ export function Calendar({ source, today, adding, focus, at, ours, linked, rep, 
         {full && <p className="s legend">{Object.entries(KIND).map(([k, n]) => <span key={k}><i className={k} />{n}</span>)}</p>}
         <button type="button" className="link foldcal" aria-expanded={full} onClick={() => setFull(!full)}>{full ? '달력 접기 ▲' : '한 달 펼치기 ▼'}</button>
         <h3>{korean(day)}{day === today && ' · 오늘'}</h3>
-        {stops.length > 0 && <><button type="button" className="link" style={{ justifySelf: 'start' }} aria-expanded={seeMap} onClick={() => setSeeMap(!seeMap)}>{seeMap ? '지도 접기 ▲' : '지도로 동선 보기 ▼'}</button>{seeMap && <CourseMap stops={stops} />}{stops.length > 1 && <><p className="s">{[`${stops.length}곳${all.length > stops.length ? '과 집' : ''}`, moves].filter(Boolean).join(' · ')} · {seeMap && '지도의 선은 가는 순서예요. '}시간은 거리로 어림한 것이라, 정확한 시간은 길찾기에서 확인해주세요.</p>{route && <a className="btn" href={route} target="_blank" rel="noopener noreferrer">카카오맵에서 전체 길 보기</a>}</>}</>}
+        {stops.length > 0 && <><button type="button" className="link" style={{ justifySelf: 'start' }} aria-expanded={seeMap} onClick={() => setSeeMap(!seeMap)}>{seeMap ? '지도 접기 ▲' : '지도로 동선 보기 ▼'}</button>{seeMap && <CourseMap stops={stops} />}{stops.length > 1 && <><p className="s">{[`${stops.length}곳${stay ? '과 집' : ''}`, moves].filter(Boolean).join(' · ')} · {seeMap && '지도의 선은 가는 순서예요. '}시간은 거리로 어림한 것이라, 정확한 시간은 길찾기에서 확인해주세요.</p>{route && <a className="btn" href={route} target="_blank" rel="noopener noreferrer">카카오맵에서 전체 길 보기</a>}</>}</>}
         {plans.length > 0 && <Timeline plans={plans} today={today} linked={linked}>{p => asking === p.id ? <div className="row"><button type="button" className="go" onClick={() => erase(p.id)}>지우기</button><button type="button" onClick={() => ask('')}>취소</button></div>
           : <div className="row acts">{day <= today && <Link className="link" href={`/feed?new=1&plan=${p.id}`}>사진 올리기</Link>}<details className="more"><summary>더보기</summary><div><button type="button" className="link" onClick={() => setEdit(p)}>바꾸기</button><button type="button" className="link" onClick={() => ask(p.id)}>지우기</button><a className="link" href={googleLink(p.title, day, p.at)} target="_blank" rel="noopener noreferrer">구글에 추가</a></div></details></div>}</Timeline>}
         {rest.length ? <ul className="list">{rest.map((m, i) => <li key={m.id ?? i}><span className="x"><b>{m.title}</b><br /><span className="s">{KIND[m.kind]}</span></span>
@@ -56,7 +56,7 @@ export function Calendar({ source, today, adding, focus, at, ours, linked, rep, 
         {!edit && <button type="button" className="go" onClick={() => { setSay(''); setEdit('new') }}>{plans.length && day >= today ? '+ 이어서 일정 추가' : day > today ? `${korean(day)}에 데이트 일정 잡기` : '데이트 일정 잡기'}</button>}
       </section>
       {plans.length > 0 && !edit && <DayShare key={day + (shares.find(s => s.day === day)?.state ?? '')} day={day} today={today} plans={plans} share={shares.find(s => s.day === day)} linked={linked} rep={rep} />}
-      <div ref={form} style={{ scrollMarginTop: 12 }}>{edit && <PlanForm key={edit === 'new' ? 'new' : edit.id} now={edit === 'new' ? undefined : edit} day={day > today ? day : today} follow={day >= today ? plans.filter(p => p.at).at(-1) ?? plans.at(-1) : undefined} at={spot} today={today} ours={ours} linked={linked} onClose={() => { setEdit(null); setSpot(null) }} onSaved={(text, d) => { setEdit(null); setSpot(null); setYm(d.slice(0, 7)); setDay(d); setSay(text); router.refresh(); scrollTo(0, 0) }} />}</div>
+      <div ref={form} style={{ scrollMarginTop: 12 }}>{edit && <PlanForm uid={uid} key={edit === 'new' ? 'new' : edit.id} now={edit === 'new' ? undefined : edit} day={day > today ? day : today} follow={day >= today ? plans.filter(p => p.at).at(-1) ?? plans.at(-1) : undefined} at={spot} today={today} ours={ours} linked={linked} onClose={() => { setEdit(null); setSpot(null) }} onSaved={(text, d) => { setEdit(null); setSpot(null); setYm(d.slice(0, 7)); setDay(d); setSay(text); router.refresh(); scrollTo(0, 0) }} />}</div>
       <Fold id="cal-next" title="다가오는 날" first note={next[0] && `${next[0].title} · ${next[0].left ? `D-${next[0].left}` : '오늘'}`}>{next.length ? <ul className="list">{next.slice(0, 10).map(e => <li key={e.id ?? e.course ?? e.bucket ?? e.plan ?? e.title}><span className="d">{e.left ? `D-${e.left}` : '오늘'}</span>{e.plan ? <button type="button" className="nm x" onClick={() => { setYm(e.date.slice(0, 7)); setDay(e.date); scrollTo(0, 0) }}><b>{e.title}</b><span className="s">{korean(e.date)} · {e.at ? clock(e.at) : '시간 미정'}</span><SpotLine p={where(e.plan)} of={of} /></button>
         : <span className="x"><b>{e.course ? <Link href={`/courses?id=${e.course}`}>{e.title}</Link> : e.bucket ? <Link href={`/bucket?id=${e.bucket}`}>{e.title}</Link> : e.title}</b><br /><span className="s">{korean(e.date)}{e.course && ' · 데이트 코스'}</span></span>}</li>)}</ul> : <p className="s">일정이나 생일, 만난 날을 등록하면 여기에 모여요.</p>}</Fold>
       <Fold id="cal-add" title="기념일 추가"><ActionForm action={addAnniversary} label="추가"><label>이름<input name="title" required maxLength={30} placeholder="예: 첫 여행" /></label><label>날짜<input type="date" name="date" required defaultValue={day} key={day} /></label><label className="check"><input type="checkbox" name="yearly" defaultChecked />매년 반복</label></ActionForm></Fold>

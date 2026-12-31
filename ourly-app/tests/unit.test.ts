@@ -242,7 +242,7 @@ test('이동 시간과 길찾기 주소', () => {
   assert.ok(tight(a, gn, 10) && !tight(a, b, 60))
   assert.deepEqual(ways(a, b).map(w => w.way), ['walk', 'bus', 'car']); assert.deepEqual(ways(a, bs).map(w => w.way), ['bus', 'car']); assert.deepEqual(ways(a, jj), [])
   assert.equal(wayOf(a, b, {})!.way, 'walk'); assert.equal(wayOf(a, gn, {})!.way, 'car'); const pick = { [legKey(a, gn)]: 'bus' as const }; assert.equal(wayOf(a, gn, pick)!.way, 'bus'); assert.match(wayText(wayOf(a, gn, pick)!), /^대중교통 \d+분$/)
-  assert.equal(wayOf(a, bs, { [legKey(a, bs)]: 'walk' })!.way, 'car', '걸을 수 없는 거리면 처음 방법으로'); assert.notEqual(dayTotal([a, gn], {}), dayTotal([a, gn], pick)); assert.equal(dayTotal([a, a], {}), '')
+  assert.equal(wayOf(a, bs, { [legKey(a, bs)]: 'walk' })!.way, 'car', '걸을 수 없는 거리면 처음 방법으로'); assert.notEqual(dayTotal([{ a, b: gn }], {}), dayTotal([{ a, b: gn }], pick)); assert.equal(dayTotal([], {}), '')
   const w = Object.fromEntries(ways(a, gn).map(x => [x.way, x.min])); assert.ok(w.bus > 30 && w.bus < 45 && w.car < w.bus && w.walk > 90, JSON.stringify(w)); assert.ok(ways(a, bs)[0].min > 200 && ways(a, bs)[0].min < 420)
 })
 import { share as part, until } from '../lib/talk.ts'
@@ -284,4 +284,10 @@ test('집에서 보내는 일정: 위치를 저장하지 않고, 내 휴대폰�
 test('일정 장소의 동네 이름', async () => {
   const { areaOf } = await import('../lib/plan.ts'), a = (address: string | null) => areaOf({ sido: '인천', sigungu: '남동구', address })
   assert.deepEqual([a('인천 남동구 구월동 1130'), a('인천광역시 남동구 예술로 198'), a(null), a('인천 남동구 논현1동 3'), areaOf({ sido: '세종', sigungu: '', address: '세종 한누리대로 3' })], ['인천 남동구 구월동', '인천 남동구', '인천 남동구', '인천 남동구 논현1동', '세종'])
+})
+
+test('위치를 모르는 집이 사이에 있으면 앞뒤 이동 시간을 잇지 않는다', async () => {
+  const { legsOf, withHome } = await import('../lib/plan.ts'), p = (id: string, title: string, lat?: number) => ({ id, title, day: '', at: null, memo: '', remind: [], mine: true, who: null, place: lat ? { id: 'p' + id, name: title, lat, lng: 127, open: true } : null })
+  const l = [p('1', '영화', 37.4), p('2', '집 · 잠'), p('3', '만화카페', 37.5), p('4', '산책'), p('5', '카페', 37.6)], f = (x: typeof l) => legsOf(x).map(y => `${y.a.id}>${y.b.id}`)
+  assert.deepEqual(f(l), ['p3>p5']); assert.deepEqual(f(withHome(l, { lat: 37.45, lng: 127 }) as typeof l), ['p1>home', 'home>p3', 'p3>p5'])
 })

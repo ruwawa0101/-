@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people','0039_no_checkin'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people','0039_no_checkin','0040_plan_photos'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -1083,4 +1083,22 @@ test('운영자: 회원·커플 명단과 운영자 전용 알림', async () => 
   await as('운영', "select set_push('admin', false)"); assert.equal(val(await as('운영', 'select my_push()')).prefs.admin, false); await as('운영', "select set_push('admin', true)")
   // 연결을 끊으면 커플 명단에서 빠진다
   await sys("update couples set status = 'ended' where id = $1", [cid]); assert.equal(val(await as('운영', "select admin_couples('명명')")).found, 0); assert.equal((await people('solo', '명')).found, 3)
+})
+
+test('일정 사진: 우리 둘만 보고, 빼면 파일을 지울 수 있다', async () => {
+  const ks = ['표가', '표나', '표다']; for (const [i, k] of ks.entries()) { U[k] = `00000000-0000-4000-8000-00000000400${i}`; await sys('insert into auth.users values ($1)', [U[k]]); await as(k, 'insert into profiles (id, nickname) values ($1, $2)', [U[k], k]) }
+  const cid = val(await as('표가', 'select create_couple()')); await sys('insert into couple_members (couple_id, user_id) values ($1, $2)', [cid, U['표나']]); await sys("update couples set status = 'active', rep_id = $2 where id = $1", [cid, U['표가']])
+  const tix = k => `${U[k]}/plan_${crypto.randomUUID()}.jpg`, up = async (k, n) => { for (const x of [n, n.replace('.jpg', '_t.jpg')]) await as(k, "insert into storage.objects (bucket_id, name) values ('photos', $1)", [x]) }, sees = (k, n) => as(k, 'select name from storage.objects where name = any ($1)', [[n, n.replace('.jpg', '_t.jpg')]]).then(r => r.length), rm = (k, n) => as(k, 'delete from storage.objects where name = any ($1) returning name', [[n, n.replace('.jpg', '_t.jpg')]]).then(r => r.length)
+  const day = val(await sys("select to_char(now() at time zone 'Asia/Seoul' + interval '2 days', 'YYYY-MM-DD')")), save = (k, o = {}) => as(k, 'select save_plan($1, $2, photos => $3, plan => $4)', [o.title ?? '영화', day, o.photos ?? null, o.plan ?? null]).then(val), plans = async k => val(await as(k, 'select our_plans()'))
+  const a1 = tix('표가'), a2 = tix('표가'), b1 = tix('표나'); for (const n of [a1, a2]) await up('표가', n); await up('표나', b1)
+  assert.equal(await sees('표나', a1), 0, '붙이기 전에는 올린 사람만 본다')
+  const id = await save('표가', { photos: [a1, a2] }); assert.deepEqual((await plans('표나'))[0].photos, [a1, a2]); assert.deepEqual([await sees('표나', a1), await sees('표다', a1)], [2, 0]); assert.equal(await rm('표나', a1), 0, '붙어 있는 사진은 상대방이 지우지 못한다')
+  await fails(save('표다', { photos: [a1] }), /not_found/); await fails(save('표나', { photos: [a1] }), /not_found/); await fails(save('표가', { photos: [shot('표가')] }), /not_found/); await fails(save('표가', { photos: Array(6).fill(a1) }), /photo_count/)
+  await save('표나', { plan: id, title: '심야 영화' }); assert.equal((await plans('표가'))[0].photos.length, 2, '사진을 보내지 않으면 그대로다')
+  // 상대방이 빼도 파일까지 지운다
+  await save('표나', { plan: id, photos: [a1, b1] }); assert.deepEqual(val(await as('표나', 'select photo_trash()')), [a2]); assert.deepEqual(val(await as('표다', 'select photo_trash()')), []); assert.equal(await rm('표다', a2), 0); assert.equal(await rm('표나', a2), 2); assert.deepEqual(val(await as('표나', 'select photo_trash()')), []); assert.equal(+val(await sys('select count(*) from private.photo_trash')), 0)
+  // 연결을 끊으면 상대방 사진은 보이지 않고, 일정을 지우면 모두 정리할 목록에 들어간다
+  await sys("update couples set status = 'ended' where id = $1", [cid]); assert.deepEqual([await sees('표나', a1), await sees('표가', a1)], [0, 2]); await sys("update couples set status = 'active' where id = $1", [cid]); assert.equal(await sees('표나', a1), 2)
+  await as('표가', 'select delete_plan($1)', [id]); assert.deepEqual(val(await as('표가', 'select photo_trash()')).sort(), [a1, b1].sort()); assert.equal(await sees('표다', a1), 0); assert.equal(await rm('표가', b1), 2)
+  await fails(as('표가', 'select * from private.photo_trash'), /permission/)
 })

@@ -21,7 +21,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <main>
       <Top title={on ? '우리 캘린더' : '내 캘린더'} />
-      <Calendar today={now} adding={q.add === '1' || !!spot.data} focus={dates.find(p => p.id === q.plan)?.day ?? (dates.some(p => p.day === q.day) ? q.day : undefined)} rep={!on || couple.rep_id === me.id} shares={(shares.data ?? []) as Share[]} at={spot.data} ours={(places.data as Place[]).filter(p => !p.closed).map(p => ({ id: p.id, name: p.name }))} next={upcoming({ since, wed, people, events: events.data ?? [], courses: plans, goals: goals.data ?? [], plans: dates }, now)} linked={!!on} main={couple?.main_day ?? 'since'} source={{ since, wed, people, events: events.data ?? [], courses: courses.data ?? [], visits, plans: dates }} />
+      <Calendar uid={me.id} today={now} adding={q.add === '1' || !!spot.data} focus={dates.find(p => p.id === q.plan)?.day ?? (dates.some(p => p.day === q.day) ? q.day : undefined)} rep={!on || couple.rep_id === me.id} shares={(shares.data ?? []) as Share[]} at={spot.data} ours={(places.data as Place[]).filter(p => !p.closed).map(p => ({ id: p.id, name: p.name }))} next={upcoming({ since, wed, people, events: events.data ?? [], courses: plans, goals: goals.data ?? [], plans: dates }, now)} linked={!!on} main={couple?.main_day ?? 'since'} source={{ since, wed, people, events: events.data ?? [], courses: courses.data ?? [], visits, plans: dates }} />
     </main>
   )
 }
