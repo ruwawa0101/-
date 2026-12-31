@@ -2,7 +2,7 @@ import { withThumbs } from './feed.ts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** 데이트 일정. at이 비어 있으면 하루 종일이다. */
-export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; photos?: string[]; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean; kind?: string; area?: string } | null }
+export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; photos?: string[]; home?: string | null; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean; kind?: string; area?: string } | null }
 /** 그날 코스 공개 예약. done이면 공개했고, short면 장소가 모자라 공개하지 않았다. */
 export type Share = { day: string; after: number; title: string; state: 'wait' | 'done' | 'short'; course: string | null }
 /** [몇 분 전, 이름, 시간을 정했을 때만, 시간을 비웠을 때만] */
@@ -27,12 +27,18 @@ export const nextAt = (at: string | null) => { if (!at) return ''; const n = min
 /** 지난 일정은 past, 오늘 바로 다음 일정은 on */
 export const stage = (list: Plan[], p: Plan, today: string, now: string) => p.day < today ? 'past' : p.day > today || !p.at ? '' : p.at < now ? 'past' : inTime(list).find(x => x.at && x.at >= now)?.id === p.id ? 'on' : ''
 
-/** 집에서 보내는 일정. 주소도 위치도 저장하지 않고 이름만 '집' 또는 '집 · 영화 보기'로 남긴다. 그래서 공개 코스에 들어갈 수 없다. */
-export const HOME_ID = 'home'
-export const atHome = (p: Pick<Plan, 'title' | 'place'>) => !p.place && /^집( · .*)?$/.test(p.title)
+/** 두 사람의 집. at은 이동 시간을 셀 때만 쓰는 대략적인 위치이고, 정하지 않았으면 비어 있다. */
+export type Home = { id: string; name: string; mine: boolean; at: { lat: number; lng: number } | null }
+export const homeId = (h: Home) => `home:${h.id}`
+export const isHome = (id?: string) => !!id?.startsWith('home:')
+export const homeName = (h: Home, all: Home[]) => all.length > 1 ? `${h.name}네 집` : '집'
+/** 집에서 보내는 일정. 주소가 없어서 공개 코스에 들어갈 수 없다. 예전에는 이름을 '집 · 낮잠'처럼 남겼다. */
+export const atHome = (p: Pick<Plan, 'title' | 'place' | 'home'>) => !p.place && (!!p.home || /^집( · .*)?$/.test(p.title))
 export const homeTitle = (title: string) => { const t = title.trim().replace(/^집( · )?$/, ''); return !t ? '집' : t.startsWith('집 · ') ? t : `집 · ${t}`.slice(0, 40) }
-/** 이 휴대폰에 저장한 집 위치를 화면에서만 붙인다. 상대방이 잡은 일정은 어느 집인지 모르니 붙이지 않는다. */
-export const withHome = (list: Plan[], home: { lat: number; lng: number } | null) => home ? list.map(p => p.mine && atHome(p) ? { ...p, place: { id: HOME_ID, name: '집', open: false, ...home } } : p) : list
+/** 어느 집인지. 예전 일정은 잡은 사람의 집으로 본다. */
+export const homeOf = (p: Plan, homes: Home[]) => atHome(p) ? homes.find(h => p.home ? h.id === p.home : h.mine === p.mine) ?? null : null
+/** 집의 위치를 화면에서만 붙인다. */
+export const withHome = (list: Plan[], homes: Home[]) => list.map(p => { const h = homeOf(p, homes); return h?.at ? { ...p, place: { id: homeId(h), name: homeName(h, homes), open: false, ...h.at } } : p })
 
 /** '인천 남동구 구월동'. 주소에 동이 적혀 있지 않으면 구까지만 */
 export const areaOf = (p: { sido: string | null; sigungu: string | null; address: string | null }) => {

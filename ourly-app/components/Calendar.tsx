@@ -6,11 +6,11 @@ import { addAnniversary, deleteAnniversary, saveMainDay, saveSince, saveWed } fr
 import { addDays, korean, type Upcoming } from '@/lib/dates'
 import { cells, googleLink, monthMarks, weekOf, nextMonth, type Mark } from '@/lib/recent'
 import { errorText } from '@/lib/errors'
-import { getHome } from '@/lib/home'
-import { atHome, clock, inTime, legsOf, sweep, withHome, type Plan, type Share } from '@/lib/plan'
+import { atHome, clock, homeName, homeOf, inTime, legsOf, sweep, withHome, type Home, type Plan, type Share } from '@/lib/plan'
 import { createClient } from '@/lib/supabase/client'
 import { ActionForm } from './ActionForm'
 import { dayTotal, routeLink } from '@/lib/travel'
+import { useHomes } from './useHomes'
 import { useWays } from './useWays'
 import { CourseMap } from './CourseMap'
 import { DayShare } from './DayShare'
@@ -25,10 +25,10 @@ export function Calendar({ uid, source, today, adding, focus, at, ours, linked, 
   const [ym, setYm] = useState((focus ?? today).slice(0, 7)), [day, setDay] = useState(focus ?? today), form = useRef<HTMLDivElement>(null), router = useRouter()
   const [edit, setEdit] = useState<Plan | 'new' | null>(adding ? 'new' : null), [spot, setSpot] = useState(at), [asking, ask] = useState(''), [say, setSay] = useState(''), [err, setErr] = useState('')
   const { of } = useKinds(), where = (id?: string) => source.plans?.find(p => p.id === id)
-  const [picked] = useWays(), [home, setHome] = useState<ReturnType<typeof getHome>>(null)
-  useEffect(() => { setHome(getHome()); sweep(createClient()).catch(() => {}) }, [])
+  const [picked] = useWays(), homes = useHomes()
+  useEffect(() => { sweep(createClient()).catch(() => {}) }, [])
   const [full, setFull] = useFold('cal-month', true), [seeMap, setSeeMap] = useFold('cal-map', true)
-  const marks = full ? monthMarks(source, ym) : Object.assign({}, ...[...new Set(weekOf(day).map(d => d.slice(0, 7)))].map(m => monthMarks(source, m))) as ReturnType<typeof monthMarks>, list = marks[day] ?? [], plans = inTime(list.flatMap(m => m.plan ?? [])), rest = list.filter(m => !m.plan), stops = plans.flatMap(p => p.place ?? []), route = routeLink(stops), moves = dayTotal(legsOf(withHome(plans, home)), picked), stay = plans.some(atHome)
+  const marks = full ? monthMarks(source, ym) : Object.assign({}, ...[...new Set(weekOf(day).map(d => d.slice(0, 7)))].map(m => monthMarks(source, m))) as ReturnType<typeof monthMarks>, list = marks[day] ?? [], plans = inTime(list.flatMap(m => m.plan ?? [])), rest = list.filter(m => !m.plan), stops = plans.flatMap(p => p.place ?? []), route = routeLink(stops), moves = dayTotal(legsOf(withHome(plans, homes)), picked), stay = plans.some(atHome)
   useEffect(() => { if (adding) { setEdit('new'); setSpot(at) } }, [adding, at?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (edit) form.current?.scrollIntoView({ block: 'start' }) }, [edit])
   // 앱 안에서 알림을 눌러 다른 일정으로 넘어올 때도 그날을 보여준다.
@@ -57,7 +57,7 @@ export function Calendar({ uid, source, today, adding, focus, at, ours, linked, 
       </section>
       {plans.length > 0 && !edit && <DayShare key={day + (shares.find(s => s.day === day)?.state ?? '')} day={day} today={today} plans={plans} share={shares.find(s => s.day === day)} linked={linked} rep={rep} />}
       <div ref={form} style={{ scrollMarginTop: 12 }}>{edit && <PlanForm uid={uid} key={edit === 'new' ? 'new' : edit.id} now={edit === 'new' ? undefined : edit} day={day > today ? day : today} follow={day >= today ? plans.filter(p => p.at).at(-1) ?? plans.at(-1) : undefined} at={spot} today={today} ours={ours} linked={linked} onClose={() => { setEdit(null); setSpot(null) }} onSaved={(text, d) => { setEdit(null); setSpot(null); setYm(d.slice(0, 7)); setDay(d); setSay(text); router.refresh(); scrollTo(0, 0) }} />}</div>
-      <Fold id="cal-next" title="다가오는 날" first note={next[0] && `${next[0].title} · ${next[0].left ? `D-${next[0].left}` : '오늘'}`}>{next.length ? <ul className="list">{next.slice(0, 10).map(e => <li key={e.id ?? e.course ?? e.bucket ?? e.plan ?? e.title}><span className="d">{e.left ? `D-${e.left}` : '오늘'}</span>{e.plan ? <button type="button" className="nm x" onClick={() => { setYm(e.date.slice(0, 7)); setDay(e.date); scrollTo(0, 0) }}><b>{e.title}</b><span className="s">{korean(e.date)} · {e.at ? clock(e.at) : '시간 미정'}</span><SpotLine p={where(e.plan)} of={of} /></button>
+      <Fold id="cal-next" title="다가오는 날" first note={next[0] && `${next[0].title} · ${next[0].left ? `D-${next[0].left}` : '오늘'}`}>{next.length ? <ul className="list">{next.slice(0, 10).map(e => <li key={e.id ?? e.course ?? e.bucket ?? e.plan ?? e.title}><span className="d">{e.left ? `D-${e.left}` : '오늘'}</span>{e.plan ? <button type="button" className="nm x" onClick={() => { setYm(e.date.slice(0, 7)); setDay(e.date); scrollTo(0, 0) }}><b>{e.title}</b><span className="s">{korean(e.date)} · {e.at ? clock(e.at) : '시간 미정'}</span><SpotLine p={where(e.plan)} of={of} homes={homes} /></button>
         : <span className="x"><b>{e.course ? <Link href={`/courses?id=${e.course}`}>{e.title}</Link> : e.bucket ? <Link href={`/bucket?id=${e.bucket}`}>{e.title}</Link> : e.title}</b><br /><span className="s">{korean(e.date)}{e.course && ' · 데이트 코스'}</span></span>}</li>)}</ul> : <p className="s">일정이나 생일, 만난 날을 등록하면 여기에 모여요.</p>}</Fold>
       <Fold id="cal-add" title="기념일 추가"><ActionForm action={addAnniversary} label="추가"><label>이름<input name="title" required maxLength={30} placeholder="예: 첫 여행" /></label><label>날짜<input type="date" name="date" required defaultValue={day} key={day} /></label><label className="check"><input type="checkbox" name="yearly" defaultChecked />매년 반복</label></ActionForm></Fold>
       <Fold id="cal-since" title="처음 만난 날" first={!source.since} note={source.since && source.since.replaceAll('-', '.')}><ActionForm action={saveSince} label="저장"><label>날짜<input type="date" name="since" max={today} defaultValue={source.since ?? ''} key={source.since ?? ''} /></label></ActionForm><p className="s">디데이와 100일 단위 기념일이 자동으로 채워져요.</p></Fold>
@@ -67,8 +67,9 @@ export function Calendar({ uid, source, today, adding, focus, at, ours, linked, 
   )
 }
 /** 장소 종류와 동네 한 줄 */
-function SpotLine({ p, of }: { p?: Plan; of: ReturnType<typeof useKinds>['of'] }) {
-  if (!p || atHome(p)) return null
+function SpotLine({ p, of, homes }: { homes: Home[]; p?: Plan; of: ReturnType<typeof useKinds>['of'] }) {
+  if (!p) return null
+  if (atHome(p)) { const h = homeOf(p, homes); return h && homes.length > 1 ? <span className="s">{homeName(h, homes)}</span> : null }
   if (!p.place) return <span className="s">장소 미정</span>
   const k = p.place.kind ? of(p.place.kind) : null
   return <span className="s spotline">{k && <span className="tag"><i style={{ background: k.color }} />{k.label}</span>}<span>{[p.place.name, p.place.area].filter(Boolean).join(' · ')}</span></span>

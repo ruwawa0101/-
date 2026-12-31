@@ -44,6 +44,7 @@ begin
     from (select * from private.plans p where not p.off and (p.owner_id = auth.uid() or p.couple_id = private.active_couple()) order by p.day desc limit 500) p left join public.profiles w on w.id = p.author_id);
 end $$;
 drop function if exists public.save_plan(text, date, time, uuid, text, int[], uuid);
+drop function if exists public.save_plan(text, date, time, uuid, text, int[], uuid, text[], uuid);
 create or replace function public.save_plan(title text, day date, at time default null, place uuid default null, memo text default '', remind int[] default '{}', plan uuid default null, photos text[] default null) returns uuid language plpgsql security definer set search_path = '' as $$
 declare t text := btrim(regexp_replace(coalesce(save_plan.title, ''), '\s+', ' ', 'g')); r int[]; cid uuid := private.active_couple(); old private.plans; rid uuid; kr date := (now() at time zone 'Asia/Seoul')::date;
 begin

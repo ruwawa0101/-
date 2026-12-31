@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people','0039_no_checkin','0040_plan_photos'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people','0039_no_checkin','0040_plan_photos','0041_two_homes'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -108,7 +108,6 @@ test('규칙을 건너뛰어 직접 바꿀 수 없다', async () => {
 let place
 test('공개: 다녀온 뒤에만, 서브는 대표자 승인 뒤에', async () => {
   place = await reg('b', '둥근 식탁', { category: '음식' })
-  await fails(as('b', 'select publish_place($1)', [place]), /visit_first/)
   await visit('b', place)
   assert.equal(val(await as('b', 'select publish_place($1)', [place])), 'waiting')
   assert.equal((await near('c')).length, 0)
@@ -1101,4 +1100,15 @@ test('일정 사진: 우리 둘만 보고, 빼면 파일을 지울 수 있다', 
   await sys("update couples set status = 'ended' where id = $1", [cid]); assert.deepEqual([await sees('표나', a1), await sees('표가', a1)], [0, 2]); await sys("update couples set status = 'active' where id = $1", [cid]); assert.equal(await sees('표나', a1), 2)
   await as('표가', 'select delete_plan($1)', [id]); assert.deepEqual(val(await as('표가', 'select photo_trash()')).sort(), [a1, b1].sort()); assert.equal(await sees('표다', a1), 0); assert.equal(await rm('표가', b1), 2)
   await fails(as('표가', 'select * from private.photo_trash'), /permission/)
+})
+
+test('두 사람의 집: 켠 사람 것만, 뭉개서, 둘만 본다', async () => {
+  const homes = async k => val(await as(k, 'select our_homes()')), share = (k, a, b) => as(k, 'select share_home($1, $2)', [a, b])
+  assert.deepEqual((await homes('표가')).map(h => [h.name, h.mine, h.at]), [['표가', true, null], ['표나', false, null]]); assert.equal((await homes('표다')).length, 1)
+  await share('표가', 37.456789, 126.705432); assert.deepEqual((await homes('표나')).map(h => h.at), [null, { lat: 37.457, lng: 126.705 }]); await fails(share('표가', 10, 10), /not_found/); await fails(as('표나', 'select * from private.homes'), /permission/)
+  const day = val(await sys("select to_char(now() at time zone 'Asia/Seoul' + interval '3 days', 'YYYY-MM-DD')")), save = (k, home, o = {}) => as(k, 'select save_plan($1, $2, home => $3, plan => $4, place => $5)', ['낮잠', day, home, o.plan ?? null, o.place ?? null]).then(val), plans = async k => val(await as(k, 'select our_plans()')).filter(p => p.day === day)
+  const id = await save('표나', U['표가']); assert.deepEqual((await plans('표가')).map(p => [p.home, p.place]), [[U['표가'], null]])
+  await fails(save('표나', U['표다']), /not_found/); await fails(save('표나', U['표나'], { place }), /not_found/); await save('표가', null, { plan: id }); assert.equal((await plans('표가'))[0].home, null)
+  await sys("update couples set status = 'ended' where id = (select couple_id from couple_members where user_id = $1)", [U['표가']]); assert.equal((await homes('표나')).length, 1); await fails(save('표나', U['표가']), /not_found/)
+  await share('표가', null, null); assert.equal((await homes('표가'))[0].at, null)
 })

@@ -272,12 +272,14 @@ test('사진 넘기기: 한 장씩만, 천천히 끌어도 넘어간다', async 
   assert.deepEqual([axisOf(3, 3), axisOf(-12, 4), axisOf(10, 11), axisOf(4, 20)], ['', 'x', 'x', 'y'])
 })
 
-test('집에서 보내는 일정: 위치를 저장하지 않고, 내 휴대폰에서만 붙인다', async () => {
-  const { atHome, homeTitle, withHome } = await import('../lib/plan.ts'), { goLink } = await import('../lib/travel.ts')
-  assert.deepEqual([homeTitle(''), homeTitle('집'), homeTitle('영화 보기'), homeTitle('집 · 영화 보기')], ['집', '집', '집 · 영화 보기', '집 · 영화 보기']); assert.equal(homeTitle('가'.repeat(40)).length, 40)
-  const p = (title: string, o = {}) => ({ id: title, title, day: '', at: null, memo: '', remind: [], mine: true, who: null, place: null, ...o }), h = { lat: 37.5, lng: 127 }
-  assert.deepEqual([p('집'), p('집 · 낮잠'), p('집들이'), p('집', { place: { id: 'x', name: '집', lat: 1, lng: 1, open: true } })].map(atHome), [true, true, false, false])
-  assert.deepEqual(withHome([p('집'), p('집', { mine: false }), p('카페')], h).map(x => x.place?.id ?? null), ['home', null, null]); assert.equal(withHome([p('집')], null)[0].place, null)
+test('집에서 보내는 일정: 주소 없이 남기고, 누구 집인지 구분한다', async () => {
+  const { atHome, homeName, homeOf, homeTitle, isHome, withHome } = await import('../lib/plan.ts'), { goLink } = await import('../lib/travel.ts')
+  assert.deepEqual([homeTitle(''), homeTitle('영화 보기'), homeTitle('집 · 영화 보기')], ['집', '집 · 영화 보기', '집 · 영화 보기'])
+  const p = (title: string, o = {}) => ({ id: title, title, day: '', at: null, memo: '', remind: [], mine: true, who: null, place: null, ...o }), A = { id: 'a', name: '린', mine: true, at: { lat: 37.5, lng: 127 } }, B = { id: 'b', name: '하늘', mine: false, at: null as null | { lat: number; lng: number } }
+  assert.deepEqual([p('집'), p('집 · 낮잠'), p('낮잠', { home: 'b' }), p('집들이')].map(atHome), [true, true, true, false])
+  assert.deepEqual([homeOf(p('집'), [A, B]), homeOf(p('집', { mine: false }), [A, B]), homeOf(p('잠', { home: 'b' }), [A, B]), homeOf(p('카페'), [A, B])].map(h => h?.id), ['a', 'b', 'b', undefined])
+  assert.deepEqual([homeName(A, [A, B]), homeName(A, [A])], ['린네 집', '집'])
+  const l = withHome([p('집'), p('잠', { home: 'b' })], [A, B]); assert.ok(isHome(l[0].place?.id)); assert.equal(l[1].place, null); assert.ok(isHome(withHome([p('잠', { home: 'b' })], [A, { ...B, at: { lat: 37.4, lng: 127 } }])[0].place?.id))
   assert.ok(goLink({ name: '카페', lat: 37.6, lng: 127.1 }).startsWith('https://map.kakao.com/link/to/'))
 })
 
@@ -289,5 +291,5 @@ test('일정 장소의 동네 이름', async () => {
 test('위치를 모르는 집이 사이에 있으면 앞뒤 이동 시간을 잇지 않는다', async () => {
   const { legsOf, withHome } = await import('../lib/plan.ts'), p = (id: string, title: string, lat?: number) => ({ id, title, day: '', at: null, memo: '', remind: [], mine: true, who: null, place: lat ? { id: 'p' + id, name: title, lat, lng: 127, open: true } : null })
   const l = [p('1', '영화', 37.4), p('2', '집 · 잠'), p('3', '만화카페', 37.5), p('4', '산책'), p('5', '카페', 37.6)], f = (x: typeof l) => legsOf(x).map(y => `${y.a.id}>${y.b.id}`)
-  assert.deepEqual(f(l), ['p3>p5']); assert.deepEqual(f(withHome(l, { lat: 37.45, lng: 127 }) as typeof l), ['p1>home', 'home>p3', 'p3>p5'])
+  assert.deepEqual(f(l), ['p3>p5']); assert.deepEqual(f(withHome(l, [{ id: 'a', name: '', mine: true, at: { lat: 37.45, lng: 127 } }]) as typeof l), ['p1>home:a', 'home:a>p3', 'p3>p5'])
 })
