@@ -25,3 +25,10 @@ export const between = (a: string, b: string) => mins(b) - mins(a)
 export const nextAt = (at: string | null) => { if (!at) return ''; const n = mins(at) + 120; return n < 1440 ? `${String(Math.floor(n / 60)).padStart(2, '0')}:${at.slice(3, 5)}` : '' }
 /** 지난 일정은 past, 오늘 바로 다음 일정은 on */
 export const stage = (list: Plan[], p: Plan, today: string, now: string) => p.day < today ? 'past' : p.day > today || !p.at ? '' : p.at < now ? 'past' : inTime(list).find(x => x.at && x.at >= now)?.id === p.id ? 'on' : ''
+
+/** 집에서 보내는 일정. 주소도 위치도 저장하지 않고 이름만 '집' 또는 '집 · 영화 보기'로 남긴다. 그래서 공개 코스에 들어갈 수 없다. */
+export const HOME_ID = 'home'
+export const atHome = (p: Pick<Plan, 'title' | 'place'>) => !p.place && /^집( · .*)?$/.test(p.title)
+export const homeTitle = (title: string) => { const t = title.trim().replace(/^집( · )?$/, ''); return !t ? '집' : t.startsWith('집 · ') ? t : `집 · ${t}`.slice(0, 40) }
+/** 이 휴대폰에 저장한 집 위치를 화면에서만 붙인다. 상대방이 잡은 일정은 어느 집인지 모르니 붙이지 않는다. */
+export const withHome = (list: Plan[], home: { lat: number; lng: number } | null) => home ? list.map(p => p.mine && atHome(p) ? { ...p, place: { id: HOME_ID, name: '집', open: false, ...home } } : p) : list

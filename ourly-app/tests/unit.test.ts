@@ -271,3 +271,12 @@ test('사진 넘기기: 한 장씩만, 천천히 끌어도 넘어간다', async 
   assert.deepEqual([nextSlide(0, 80, 390, 2700, 3), nextSlide(0, 30, 390, 60, 3), nextSlide(0, 900, 390, 100, 3), nextSlide(0, 30, 390, 900, 3), nextSlide(0, -200, 390, 200, 3), nextSlide(2, 200, 390, 200, 3), nextSlide(1, -200, 390, 200, 3)], [1, 1, 1, 0, 0, 2, 0])
   assert.deepEqual([axisOf(3, 3), axisOf(-12, 4), axisOf(10, 11), axisOf(4, 20)], ['', 'x', 'x', 'y'])
 })
+
+test('집에서 보내는 일정: 위치를 저장하지 않고, 내 휴대폰에서만 붙인다', async () => {
+  const { atHome, homeTitle, withHome } = await import('../lib/plan.ts'), { goLink } = await import('../lib/travel.ts')
+  assert.deepEqual([homeTitle(''), homeTitle('집'), homeTitle('영화 보기'), homeTitle('집 · 영화 보기')], ['집', '집', '집 · 영화 보기', '집 · 영화 보기']); assert.equal(homeTitle('가'.repeat(40)).length, 40)
+  const p = (title: string, o = {}) => ({ id: title, title, day: '', at: null, memo: '', remind: [], mine: true, who: null, place: null, ...o }), h = { lat: 37.5, lng: 127 }
+  assert.deepEqual([p('집'), p('집 · 낮잠'), p('집들이'), p('집', { place: { id: 'x', name: '집', lat: 1, lng: 1, open: true } })].map(atHome), [true, true, false, false])
+  assert.deepEqual(withHome([p('집'), p('집', { mine: false }), p('카페')], h).map(x => x.place?.id ?? null), ['home', null, null]); assert.equal(withHome([p('집')], null)[0].place, null)
+  assert.ok(goLink({ name: '카페', lat: 37.6, lng: 127.1 }).startsWith('https://map.kakao.com/link/to/'))
+})

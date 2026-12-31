@@ -48,6 +48,8 @@ export const tight = (a: Leg, b: Leg, minutes: number, picked: Ways = {}) => { c
 const spot = (s: Stop) => `${encodeURIComponent(s.name.replace(/[,/]/g, ' '))},${s.lat},${s.lng}`
 /** 카카오맵 길찾기 */
 export const legLink = (a: Stop, b: Stop, way: Way) => `https://map.kakao.com/link/by/${way === 'bus' ? 'traffic' : way}/${spot(a)}/${spot(b)}`
+/** 지금 있는 곳에서 가는 길. 집에서 출발할 때 집 위치를 카카오맵에 넘기지 않으려고 쓴다. */
+export const goLink = (b: Stop) => `https://map.kakao.com/link/to/${spot(b)}`
 /** 여러 곳을 한 번에 잇는 길. 중간에 다섯 곳까지 들를 수 있어 일곱 곳을 넘으면 만들지 않는다. */
 export const routeLink = (l: Stop[]) => l.length < 2 || l.length > 7 ? '' : `https://map.kakao.com/link/by/${l.slice(1).every((s, i) => meters(l[i], s) <= 1500) ? 'walk' : 'car'}/${l.map(spot).join('/')}`
 /** 이동 시간을 모두 더한 것. 가까운 곳은 걷고, 먼 곳은 차로 간다고 본다. */

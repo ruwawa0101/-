@@ -4,17 +4,20 @@ import Link from 'next/link'
 import { korean } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import type { Place } from '@/lib/place'
-import { nextAt, reminds, type Plan } from '@/lib/plan'
+import { getHome } from '@/lib/home'
+import { atHome, HOME_ID, homeTitle, nextAt, reminds, type Plan } from '@/lib/plan'
 import { current } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
 import { AddSpot } from './AddSpot'
 import { Many } from './Choose'
 
 type Spot = { id: string; name: string }
+const HOME: Spot = { id: HOME_ID, name: '집' }
 type Props = { now?: Plan; follow?: Plan; day: string; at: Spot | null; today: string; ours: Spot[]; linked: boolean; onClose: () => void; onSaved: (text: string, day: string) => void }
 export function PlanForm({ now, follow, day: first, at, today, ours, linked, onClose, onSaved }: Props) {
-  const db = useMemo(() => createClient(), []), [title, setTitle] = useState(now?.title ?? ''), [day, setDay] = useState(now?.day ?? first), [time, setTime] = useState(now ? now.at ?? '' : nextAt(follow?.at ?? null)), [spot, setSpot] = useState<Spot | null>(now ? now.place : at), [memo, setMemo] = useState(now?.memo ?? '')
-  const [remind, setRemind] = useState(now?.remind ?? (follow ? [60] : [1440, 60, 0])), [adding, setAdding] = useState(false), [q, setQ] = useState(''), [found, setFound] = useState<Place[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [off, setOff] = useState(false)
+  const db = useMemo(() => createClient(), []), [title, setTitle] = useState(now ? atHome(now) ? now.title.replace(/^집( · )?/, '') : now.title : ''), [day, setDay] = useState(now?.day ?? first), [time, setTime] = useState(now ? now.at ?? '' : nextAt(follow?.at ?? null)), [spot, setSpot] = useState<Spot | null>(now ? atHome(now) ? HOME : now.place : at), [memo, setMemo] = useState(now?.memo ?? '')
+  const [remind, setRemind] = useState(now?.remind ?? (follow ? [60] : [1440, 60, 0])), [adding, setAdding] = useState(false), [q, setQ] = useState(''), [found, setFound] = useState<Place[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [off, setOff] = useState(false), [noHome, setNoHome] = useState(false)
+  useEffect(() => setNoHome(!getHome()), [])
   useEffect(() => { current().then(s => setOff(!s || Notification.permission !== 'granted'), () => setOff(true)) }, [])
   useEffect(() => {
     if (!q.trim()) { setFound([]); return }
@@ -22,10 +25,10 @@ export function PlanForm({ now, follow, day: first, at, today, ours, linked, onC
     const t = setTimeout(async () => { const { data } = await db.rpc('search_places', { q: q.trim() }); if (!gone) setFound(((data ?? []) as Place[]).slice(0, 6)) }, 300)
     return () => { gone = true; clearTimeout(t) }
   }, [q, db])
-  const chips = reminds(time)
+  const chips = reminds(time), inHome = spot?.id === HOME_ID
   const save = async () => {
     setBusy(true); setErr('')
-    const { error } = await db.rpc('save_plan', { title: title.trim() || (spot ? `${spot.name} 데이트` : '데이트').slice(0, 40), day, at: time || null, place: spot?.id ?? null, memo, remind: remind.filter(n => chips.some(c => c.n === n)), plan: now?.id ?? null })
+    const { error } = await db.rpc('save_plan', { title: inHome ? homeTitle(title) : title.trim() || (spot ? `${spot.name} 데이트` : '데이트').slice(0, 40), day, at: time || null, place: inHome ? null : spot?.id ?? null, memo, remind: remind.filter(n => chips.some(c => c.n === n)), plan: now?.id ?? null })
     if (error) { setErr(errorText(error)); setBusy(false); return }
     onSaved(now ? '일정을 바꿨어요.' : `${korean(day)} 일정을 잡았어요.`, day)
   }
@@ -35,8 +38,8 @@ export function PlanForm({ now, follow, day: first, at, today, ours, linked, onC
       {follow && !now && <p className="s">&lsquo;{follow.title}&rsquo; 다음이에요. 시간을 바꾸면 순서도 저절로 바뀌어요.</p>}
       <label>무엇을 할까요?<input value={title} maxLength={40} onChange={e => setTitle(e.target.value)} placeholder="예: 성수 데이트" /></label>
       <div className="two when"><label>날짜<input type="date" required value={day} min={now && now.day < today ? now.day : today} onChange={e => setDay(e.target.value)} /></label><label>시간 (선택)<input type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
-      {spot ? <div className="row sp" style={{ flexWrap: 'nowrap' }}><p><span className="s">장소</span><br /><b>{spot.name}</b></p><button type="button" style={{ flex: 'none' }} onClick={() => setSpot(null)}>빼기</button></div>
-        : adding ? <AddSpot name={q.trim()} linked={linked} onUse={s => { setSpot(s); setAdding(false); setQ('') }} onClose={() => setAdding(false)} /> : <><label>장소 (선택)<input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름으로 찾기" /></label><div className="row">{(q.trim() ? found : ours.slice(0, 6)).map(p => <button key={p.id} type="button" onClick={() => { setSpot({ id: p.id, name: p.name }); setQ('') }}>{p.name}</button>)}</div><button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setAdding(true)}>찾는 곳이 없나요? 주소로 넣기</button></>}
+      {spot ? <><div className="row sp" style={{ flexWrap: 'nowrap' }}><p><span className="s">장소</span><br /><b>{spot.name}</b></p><button type="button" style={{ flex: 'none' }} onClick={() => setSpot(null)}>빼기</button></div>{inHome && <p className="s">집 주소는 저장하지 않아요. 이날 코스를 공개해도 집은 나오지 않아요.{!noHome ? ' 이동 시간은 이 휴대폰에서만 보여요.' : <> 이동 시간도 보려면 <Link href="/settings#safe">집 위치를 이 휴대폰에 저장</Link>해주세요.</>}</p>}</>
+        : adding ? <AddSpot name={q.trim()} linked={linked} onUse={s => { setSpot(s); setAdding(false); setQ('') }} onClose={() => setAdding(false)} /> : <><label>장소 (선택)<input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름으로 찾기" /></label><div className="row">{!q.trim() && <button type="button" onClick={() => setSpot(HOME)}>🏠 집</button>}{(q.trim() ? found : ours.slice(0, 6)).map(p => <button key={p.id} type="button" onClick={() => { setSpot({ id: p.id, name: p.name }); setQ('') }}>{p.name}</button>)}</div><button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setAdding(true)}>찾는 곳이 없나요? 주소로 넣기</button></>}
       <label>메모 (선택)<input value={memo} maxLength={200} onChange={e => setMemo(e.target.value)} placeholder="예: 6시까지 성수역 3번 출구" /></label>
       <div className="stack" style={{ gap: 8 }}><b>언제 알려드릴까요?</b><Many label="일정 알림" none="알리지 않음" value={remind.filter(n => chips.some(c => c.n === n))} list={chips.map(c => [c.n, c.name] as [number, string])} onPick={setRemind} />
         <p className="s">{time ? '정한 시간에 맞춰 알려드려요.' : '시간을 비우면 아침 9시에 알려드려요.'}{linked && ' 둘 다 받아요.'}</p>

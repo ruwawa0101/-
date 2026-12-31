@@ -283,3 +283,4 @@ input:is([type=date],[type=time])::-webkit-date-and-time-value{text-align:left;m
 .two>*,label:has(>input:is([type=date],[type=time])){min-width:0}.two.when input{padding-left:14px;padding-right:10px}
 :root:is([data-text=big],[data-text=huge]) .two.when{grid-template-columns:1fr}
 .ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(58px*var(--ts)),1fr));gap:6px;margin:6px 0}.ways button{display:grid;place-content:center;text-align:center;min-height:52px;padding:6px 2px;border-radius:16px;font-size:calc(14px*var(--ts)*var(--hs));line-height:1.35;white-space:normal;word-break:keep-all}.ways small{font-size:calc(12px*var(--ts));font-weight:500}
+.line .no.hm{background:#c9729a}
