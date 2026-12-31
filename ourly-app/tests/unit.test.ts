@@ -280,3 +280,8 @@ test('집에서 보내는 일정: 위치를 저장하지 않고, 내 휴대폰�
   assert.deepEqual(withHome([p('집'), p('집', { mine: false }), p('카페')], h).map(x => x.place?.id ?? null), ['home', null, null]); assert.equal(withHome([p('집')], null)[0].place, null)
   assert.ok(goLink({ name: '카페', lat: 37.6, lng: 127.1 }).startsWith('https://map.kakao.com/link/to/'))
 })
+
+test('일정 장소의 동네 이름', async () => {
+  const { areaOf } = await import('../lib/plan.ts'), a = (address: string | null) => areaOf({ sido: '인천', sigungu: '남동구', address })
+  assert.deepEqual([a('인천 남동구 구월동 1130'), a('인천광역시 남동구 예술로 198'), a(null), a('인천 남동구 논현1동 3'), areaOf({ sido: '세종', sigungu: '', address: '세종 한누리대로 3' })], ['인천 남동구 구월동', '인천 남동구', '인천 남동구', '인천 남동구 논현1동', '세종'])
+})

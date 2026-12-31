@@ -4,7 +4,7 @@ import { Top } from '@/components/Top'
 import { loadUs } from '@/lib/couple'
 import { today, upcoming } from '@/lib/dates'
 import type { Place } from '@/lib/place'
-import { ourPlans, type Share } from '@/lib/plan'
+import { ourPlans, withSpots, type Share } from '@/lib/plan'
 
 export const metadata: Metadata = { title: '캘린더' }
 const isId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/.test(s)
@@ -13,7 +13,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const on = couple?.status === 'active' && partner
   const [events, courses, places, goals, dates, spot, shares] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [], error: null },
-    db.from('courses').select('id, title, on_date, done_on'), db.rpc('our_places'), db.rpc('our_goals'), ourPlans(db), isId(q.place) ? db.from('places').select('id, name').eq('id', q.place).maybeSingle() : { data: null }, db.rpc('our_shares')])
+    db.from('courses').select('id, title, on_date, done_on'), db.rpc('our_places'), db.rpc('our_goals'), ourPlans(db).then(l => withSpots(db, l)), isId(q.place) ? db.from('places').select('id, name').eq('id', q.place).maybeSingle() : { data: null }, db.rpc('our_shares')])
   if (events.error || courses.error || places.error) throw new Error('calendar')
   const visits = (places.data as Place[]).flatMap(p => p.visited_on ? [{ name: p.name, visited_on: p.visited_on }] : [])
   const now = today(), people = on ? [me, partner] : [me], since = couple?.since ?? null, wed = on ? couple.wed ?? null : null

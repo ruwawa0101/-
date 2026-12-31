@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** 데이트 일정. at이 비어 있으면 하루 종일이다. */
-export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean } | null }
+export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean; kind?: string; area?: string } | null }
 /** 그날 코스 공개 예약. done이면 공개했고, short면 장소가 모자라 공개하지 않았다. */
 export type Share = { day: string; after: number; title: string; state: 'wait' | 'done' | 'short'; course: string | null }
 /** [몇 분 전, 이름, 시간을 정했을 때만, 시간을 비웠을 때만] */
@@ -32,3 +32,16 @@ export const atHome = (p: Pick<Plan, 'title' | 'place'>) => !p.place && /^집( �
 export const homeTitle = (title: string) => { const t = title.trim().replace(/^집( · )?$/, ''); return !t ? '집' : t.startsWith('집 · ') ? t : `집 · ${t}`.slice(0, 40) }
 /** 이 휴대폰에 저장한 집 위치를 화면에서만 붙인다. 상대방이 잡은 일정은 어느 집인지 모르니 붙이지 않는다. */
 export const withHome = (list: Plan[], home: { lat: number; lng: number } | null) => home ? list.map(p => p.mine && atHome(p) ? { ...p, place: { id: HOME_ID, name: '집', open: false, ...home } } : p) : list
+
+/** '인천 남동구 구월동'. 주소에 동이 적혀 있지 않으면 구까지만 */
+export const areaOf = (p: { sido: string | null; sigungu: string | null; address: string | null }) => {
+  const dong = (p.address ?? '').split(p.sigungu || '\n')[1]?.trim().split(/[\s,]+/)[0] ?? ''
+  return [p.sido, p.sigungu, /^[가-힣]+\d*(동|읍|면)$/.test(dong) && dong].filter(Boolean).join(' ')
+}
+/** 일정의 장소에 종류와 동네를 붙인다. */
+export async function withSpots(db: SupabaseClient, plans: Plan[]): Promise<Plan[]> {
+  const ids = [...new Set(plans.flatMap(p => p.place?.id ?? []))]
+  if (!ids.length) return plans
+  const { data } = await db.from('places').select('id, category, sido, sigungu, address').in('id', ids.slice(-150)), m = new Map((data ?? []).map(x => [x.id as string, x]))
+  return plans.map(p => { const x = p.place && m.get(p.place.id); return x ? { ...p, place: { ...p.place!, kind: x.category, area: areaOf(x) } } : p })
+}
