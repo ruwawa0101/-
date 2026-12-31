@@ -232,14 +232,18 @@ test('하루 일정은 시간 순서로 이어진다', () => {
   assert.deepEqual(inTime(l).map(x => x.id), ['낮', '밤', '미정']); assert.deepEqual([gap('12:00', '13:30'), gap('12:00', '14:00'), gap('12:00', '12:00')], ['1시간 30분', '2시간', '']); assert.deepEqual([nextAt('09:30'), nextAt('22:10'), nextAt(null)], ['11:30', '', ''])
   assert.deepEqual(l.map(x => stage(l, x, '2026-12-30', '13:00')), ['on', '', 'past']); assert.equal(stage(l, l[0], '2026-12-29', '13:00'), ''); assert.equal(stage(l, l[1], '2026-12-31', '13:00'), 'past')
 })
-import { legLink, legText, routeLink, tight, total, travel } from '../lib/travel.ts'
+import { dayTotal, legKey, legLink, legText, routeLink, tight, total, travel, wayOf, ways, wayText } from '../lib/travel.ts'
 test('이동 시간과 길찾기 주소', () => {
-  const at = (name: string, lat: number, lng: number) => ({ name, lat, lng }), a = at('성수, 카페/1', 37.5446, 127.0559), b = at('서울숲', 37.5446, 127.0445), gn = at('강남', 37.498, 127.0276), bs = at('부산', 35.1587, 129.1604), jj = at('제주', 33.4996, 126.5312)
+  const at = (name: string, lat: number, lng: number) => ({ id: name, name, lat, lng }), a = at('성수, 카페/1', 37.5446, 127.0559), b = at('서울숲', 37.5446, 127.0445), gn = at('강남', 37.498, 127.0276), bs = at('부산', 35.1587, 129.1604), jj = at('제주', 33.4996, 126.5312)
   const t = travel(a, b)!; assert.ok(t.walk! > 15 && t.walk! < 25 && t.car < t.walk!); assert.equal(travel(a, gn)!.walk, null); assert.ok(travel(a, bs)!.car > 240 && travel(a, bs)!.car < 420); assert.equal(travel(a, jj), null)
   assert.match(legText(a, b), /^걸어서 약 \d+분 · 차로 약 \d+분 \(직선 1\.0km\)$/); assert.equal(legText(a, a), '바로 옆이에요'); assert.match(legText(a, jj), /비행기/)
-  assert.equal(legLink(a, b), `https://map.kakao.com/link/by/walk/${encodeURIComponent('성수  카페 1')},37.5446,127.0559/${encodeURIComponent('서울숲')},37.5446,127.0445`); assert.ok(legLink(a, gn).includes('/by/traffic/'))
+  assert.equal(legLink(a, b, 'walk'), `https://map.kakao.com/link/by/walk/${encodeURIComponent('성수  카페 1')},37.5446,127.0559/${encodeURIComponent('서울숲')},37.5446,127.0445`); assert.ok(legLink(a, gn, 'bus').includes('/by/traffic/'))
   assert.ok(routeLink([a, b, gn]).includes('/by/car/')); assert.equal(routeLink([a]), ''); assert.equal(routeLink(Array(8).fill(a)), ''); assert.equal(total([a, jj]), ''); assert.match(total([a, b, gn]), /^이동 약 /)
   assert.ok(tight(a, gn, 10) && !tight(a, b, 60))
+  assert.deepEqual(ways(a, b).map(w => w.way), ['walk', 'bus', 'car']); assert.deepEqual(ways(a, bs).map(w => w.way), ['bus', 'car']); assert.deepEqual(ways(a, jj), [])
+  assert.equal(wayOf(a, b, {})!.way, 'walk'); assert.equal(wayOf(a, gn, {})!.way, 'car'); const pick = { [legKey(a, gn)]: 'bus' as const }; assert.equal(wayOf(a, gn, pick)!.way, 'bus'); assert.match(wayText(wayOf(a, gn, pick)!), /^대중교통 \d+분$/)
+  assert.equal(wayOf(a, bs, { [legKey(a, bs)]: 'walk' })!.way, 'car', '걸을 수 없는 거리면 처음 방법으로'); assert.notEqual(dayTotal([a, gn], {}), dayTotal([a, gn], pick)); assert.equal(dayTotal([a, a], {}), '')
+  const w = Object.fromEntries(ways(a, gn).map(x => [x.way, x.min])); assert.ok(w.bus > 30 && w.bus < 45 && w.car < w.bus && w.walk > 90, JSON.stringify(w)); assert.ok(ways(a, bs)[0].min > 200 && ways(a, bs)[0].min < 420)
 })
 import { share as part, until } from '../lib/talk.ts'
 test('커뮤니티 투표 비율과 남은 시간', () => {
