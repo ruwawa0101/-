@@ -1,3 +1,4 @@
+import { Head } from '@/components/Head'
 import type { Metadata } from 'next'
 import { BucketView, type BucketTab } from '@/components/BucketView'
 import type { BucketRow, Category, Goal, Todo } from '@/lib/bucket'
@@ -11,7 +12,7 @@ export default async function Bucket({ searchParams }: { searchParams: Promise<{
   if (rows.error || cats.error || todos.error) throw new Error('bucket')
   return (
     <main>
-      <h1>{on ? '우리' : '내'} 버킷리스트</h1>
+      <Head title={`${on ? '우리' : '내'} 버킷리스트`} />
       <BucketView rows={rows.data as BucketRow[]} todos={todos.data as Todo[]} cats={cats.data as Category[]} goals={(goals.data ?? []) as Goal[]} us={{ me, partner: on ? partner : null }} today={today()} first={(['place', 'todo', 'add'].includes(tab ?? '') ? tab : 'all') as BucketTab} open={typeof id === 'string' ? id : ''} />
     </main>
   )

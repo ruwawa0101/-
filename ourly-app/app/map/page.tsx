@@ -1,3 +1,4 @@
+import { Head } from '@/components/Head'
 import type { Metadata } from 'next'
 import { answerPublish } from './actions'
 import { ActionForm } from '@/components/ActionForm'
@@ -26,7 +27,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   }
   return (
     <main>
-      <div className="row sp"><h1>지도</h1></div>
+      <Head title="지도" />
       <MapTabs at="map" />
       {asks.map(a => <section className="note stack" key={a.id}>
         <p><b>{a.places?.name}</b> {rep ? '공개를 요청했어요.' : '대표자 승인을 기다리고 있어요.'}</p>

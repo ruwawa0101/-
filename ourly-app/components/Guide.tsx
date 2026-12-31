@@ -43,7 +43,7 @@ export function Guide() {
           : phone === 'android' ? <>{can && <button type="button" className="go" onClick={install}>바탕화면에 바로 저장하기</button>}<ol><li><b>크롬</b>: 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> → <b>설치</b> 또는 <b>추가</b></li><li><b>삼성 인터넷</b>: 아래쪽 <b>☰</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b></li></ol></>
           : <ol><li>아이폰: 사파리에서 열고 <b>공유 버튼 → 홈 화면에 추가</b></li><li>안드로이드: 크롬에서 열고 <b>⋮ → 홈 화면에 추가</b></li></ol>}</>}
         {step === 'push' && <><h2>알림 켜기</h2><p className="s">앱을 꺼도 데이트 일정, 상대방 소식, 기념일을 알려드려요.</p>
-          {phone === 'ios' && !installed() ? <ol><li>먼저 앞에서 본 대로 <b>홈 화면에 추가</b>해요. 아이폰은 그 앱에서만 알림이 와요.</li><li>바탕화면의 <b>Ourly 아이콘</b>으로 열어요.</li><li><b>마이 → 알림 → 알림 켜기</b>를 누르고 <b>허용</b>을 눌러요.</li></ol>
+          {phone === 'ios' && !installed() ? <ol><li>먼저 앞에서 본 대로 <b>홈 화면에 추가</b>해요. 아이폰은 그 앱에서만 알림이 와요.</li><li>바탕화면의 <b>Ourly 아이콘</b>으로 열어요.</li><li>오른쪽 위 내 캐릭터(<b>마이</b>) → <b>알림 → 알림 켜기</b>를 누르고 <b>허용</b>을 눌러요.</li></ol>
           : <><ol><li>아래 <b>알림 켜러 가기</b>를 눌러요. (마이 → 알림에도 있어요)</li><li><b>알림 켜기</b>를 누르고 <b>허용</b>을 눌러요.</li><li><b>시험 알림 받기</b>로 잘 오는지 확인해요.</li></ol><button type="button" onClick={() => { close(); router.push('/settings#push') }}>알림 켜러 가기</button></>}
           <p className="s">휴대폰마다 한 번씩 켜야 해요. 상대방 휴대폰에서도 켜주세요.</p></>}
       </div>

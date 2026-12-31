@@ -1,3 +1,4 @@
+import { Top } from '@/components/Top'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { answerRepChange, deleteAccount, disconnect, requestRepChange } from '../actions'
@@ -30,7 +31,7 @@ export default async function Settings() {
   const [{ data: rep }, { data: blocks }, { data: rank }, { data: admin }, { data: asked }, { data: again }, { data: push }, { data: mutes }] = await Promise.all([on ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null }, db.rpc('my_blocks'), db.from('profiles').select('rank_show').eq('id', me.id).maybeSingle(), db.rpc('am_admin'), db.rpc('my_place_requests'), db.rpc('my_rejoin'), db.rpc('my_push'), db.rpc('my_mutes')])
   return (
     <main>
-      <div className="row sp"><h1>마이</h1></div>
+      <Top title="마이" />
       {admin === true && <Link className="btn go" href="/admin">운영자 화면</Link>}
       <SettingGroups groups={[
         { id: 'me', title: '내 정보', note: '이름, 캐릭터, 프로필, 등급, 코드', node: <><section className="card"><div className="row sp"><p>{me.nickname}<br /><span className="s">{characterName(me.character_key)}</span></p><Link className="btn" href="/onboarding?next=/settings">바꾸기</Link></div><Link className="btn go" href="/profile?me=1">프로필 사진·소개·꾸미기</Link><ul className="menu"><li><Link href="/grade"><span>등급과 체험권</span></Link></li></ul></section><MyCodes linked={!!on} /></> },

@@ -1,3 +1,4 @@
+import { Head } from '@/components/Head'
 import type { Metadata } from 'next'
 import { CourseView } from '@/components/CourseView'
 import { MapTabs } from '@/components/MapTabs'
@@ -17,7 +18,7 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
   const adding = extra && extra.status !== 'hidden' ? { ...extra, closed: extra.status === 'closed', ours: false, saved: false, visited_on: null, checked: false } as unknown as Place : null
   return (
     <main>
-      <div className="row sp"><h1>지도</h1></div>
+      <Head title="지도" />
       <MapTabs at="courses" />
       <CourseView fresh={q.new === '1'} courses={data as Course[]} pub={/^[0-9a-f-]{36}$/.test(String(q.pub)) ? String(q.pub) : ''} open={typeof q.id === 'string' ? q.id : ''} adding={adding} linked={couple?.status === 'active' && !!partner} today={today()} />
     </main>

@@ -1,3 +1,4 @@
+import { MeLink } from '@/components/MeLink'
 import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import Link from 'next/link'
@@ -103,7 +104,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   }
   return (
     <>
-      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><span className="row" style={{ flexWrap: 'nowrap' }}><Link className="btn back" href="/map?find=1" aria-label="장소 검색"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6" /><path d="M15 15l5 5" /></svg></Link><Link className="btn back bell" href="/alerts" aria-label={`알림 ${fresh}개`}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15ZM10 21h4" /></svg>{fresh > 0 && <i>{fresh > 99 ? '99+' : fresh}</i>}</Link></span></div></header>
+      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><span className="row" style={{ flexWrap: 'nowrap' }}><Link className="btn back" href="/map?find=1" aria-label="장소 검색"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6" /><path d="M15 15l5 5" /></svg></Link><Link className="btn back bell" href="/alerts" aria-label={`알림 ${fresh}개`}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15ZM10 21h4" /></svg>{fresh > 0 && <i>{fresh > 99 ? '99+' : fresh}</i>}</Link><MeLink /></span></div></header>
       <main>
         <section className="hero" aria-label="우리">
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 4H142C190 4 204 36 222 66L170 96H30A28 28 0 0 1 2 68V32A28 28 0 0 1 30 4Z" fill="light-dark(#fff0f4,#4d3841)" /><path d="M206 14c-6-3-9-6-8.500-10 .5-3 5-4.500 7-1 1-4 6-4 7-.5 1 4-1.500 8-5.500 11.500Z" fill="#f58bab" /></svg>

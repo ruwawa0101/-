@@ -1,3 +1,4 @@
+import { Head } from '@/components/Head'
 import type { Metadata } from 'next'
 import { FeedTabs } from '@/components/FeedTabs'
 import { FeedView } from '@/components/FeedView'
@@ -23,7 +24,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ n
   const job = ((jobs.data ?? []) as Todo[]).find(t => t.id === q.todo)
   return (
     <main>
-      <h1>피드</h1><FeedTabs at="feed" />
+      <Head title="피드" /><FeedTabs at="feed" />
       <FeedView us={{ me, partner: on ? partner : null }} rep={on && couple.rep_id === uid} ours={ours} days={couple?.since ? dayCount(couple.since, now) : null} spots={spots.data ?? ours.filter(p => p.visited_on).length} dates={((days.data ?? []) as string[]).length}
         theme={mine.data?.theme ?? 0} links={mine.data ? { ig: mine.data.ig, yt: mine.data.yt } : undefined} team={our.data as Team | null} fans={fans} today={now} fresh={q.new === '1'} at={at} text={job?.title ?? ''} plan={plan && { day: plan.day <= now ? plan.day : now, after: null }} which={which} first={first} open={isId(q.id) ? q.id : ''} />
     </main>
