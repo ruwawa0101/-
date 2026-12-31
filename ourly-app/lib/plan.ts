@@ -1,8 +1,9 @@
+import { addDays } from './dates.ts'
 import { withThumbs } from './feed.ts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /** 데이트 일정. at이 비어 있으면 하루 종일이다. */
-export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; photos?: string[]; home?: string | null; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean; kind?: string; area?: string } | null }
+export type Plan = { id: string; title: string; day: string; at: string | null; memo: string; remind: number[]; photos?: string[]; home?: string | null; late?: boolean; mine: boolean; who: string | null; place: { id: string; name: string; lat: number; lng: number; open: boolean; kind?: string; area?: string } | null }
 /** 그날 코스 공개 예약. done이면 공개했고, short면 장소가 모자라 공개하지 않았다. */
 export type Share = { day: string; after: number; title: string; state: 'wait' | 'done' | 'short'; course: string | null }
 /** [몇 분 전, 이름, 시간을 정했을 때만, 시간을 비웠을 때만] */
@@ -18,14 +19,20 @@ export const ourPlans = async (db: SupabaseClient) => ((await db.rpc('our_plans'
 const mins = (at: string) => +at.slice(0, 2) * 60 + +at.slice(3, 5)
 /** 시간 순서. 시간을 정하지 않은 일정은 맨 뒤에 둔다. */
 export const inTime = <T extends { at: string | null }>(list: T[]) => [...list].sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'))
+type At = { at: string | null; late?: boolean }
+/** 새벽 5시 전. 전날 밤 데이트에 이어지는 것으로 본다. */
+export const DAWN = '05:00'
+export const isDawn = (at: string | null) => !!at && at < DAWN
+/** 그날 일정에 다음 날 새벽 일정을 이어 붙인다. */
+export const nightOf = (all: Plan[], day: string): Plan[] => [...inTime(all.filter(p => p.day === day)), ...inTime(all.filter(p => p.day === addDays(day, 1) && isDawn(p.at))).map(p => ({ ...p, late: true }))]
+/** 두 일정 사이 분. 다음 날 새벽 일정이면 하루를 더한다. */
+export const between = (a: At, b: At) => mins(b.at!) + (b.late ? 1440 : 0) - mins(a.at!) - (a.late ? 1440 : 0)
 /** 두 일정 사이. '1시간 30분' */
-export const gap = (a: string, b: string) => { const n = mins(b) - mins(a), h = Math.floor(n / 60), m = n % 60; return n <= 0 ? '' : [h && `${h}시간`, m && `${m}분`].filter(Boolean).join(' ') }
-/** 두 일정 사이 분 */
-export const between = (a: string, b: string) => mins(b) - mins(a)
+export const gap = (a: At, b: At) => { const n = between(a, b), h = Math.floor(n / 60), m = n % 60; return n <= 0 ? '' : [h && `${h}시간`, m && `${m}분`].filter(Boolean).join(' ') }
 /** 이어서 잡을 때 먼저 넣어둘 시간. 두 시간 뒤가 자정을 넘으면 비워둔다. */
 export const nextAt = (at: string | null) => { if (!at) return ''; const n = mins(at) + 120; return n < 1440 ? `${String(Math.floor(n / 60)).padStart(2, '0')}:${at.slice(3, 5)}` : '' }
 /** 지난 일정은 past, 오늘 바로 다음 일정은 on */
-export const stage = (list: Plan[], p: Plan, today: string, now: string) => p.day < today ? 'past' : p.day > today || !p.at ? '' : p.at < now ? 'past' : inTime(list).find(x => x.at && x.at >= now)?.id === p.id ? 'on' : ''
+export const stage = (list: Plan[], p: Plan, today: string, now: string) => p.day < today ? 'past' : (p.day > today && !p.late) || !p.at ? '' : p.day === today && p.at < now ? 'past' : [...inTime(list.filter(x => !x.late)), ...list.filter(x => x.late)].find(x => x.at && (x.day > today || (x.day === today && x.at >= now)))?.id === p.id ? 'on' : ''
 
 /** 두 사람의 집. at은 이동 시간을 셀 때만 쓰는 대략적인 위치이고, 정하지 않았으면 비어 있다. */
 export type Home = { id: string; name: string; mine: boolean; at: { lat: number; lng: number } | null }

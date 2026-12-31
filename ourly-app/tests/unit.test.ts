@@ -228,8 +228,8 @@ test('데이트 일정', () => {
   assert.deepEqual(said(a), ['1시간 뒤: 성수 · 오후 7:30', '/calendar?plan=x']); assert.deepEqual(phone({ subs: [], quiet: true, list: [a] }, '2026-12-30'), [{ body: '새 소식이 있어요', url: '/alerts' }])
 })
 test('하루 일정은 시간 순서로 이어진다', () => {
-  const p = (id: string, at: string | null, day = '2026-12-30') => ({ id, at, day }) as Plan, l = [p('밤', '19:30'), p('미정', null), p('낮', '12:00')]
-  assert.deepEqual(inTime(l).map(x => x.id), ['낮', '밤', '미정']); assert.deepEqual([gap('12:00', '13:30'), gap('12:00', '14:00'), gap('12:00', '12:00')], ['1시간 30분', '2시간', '']); assert.deepEqual([nextAt('09:30'), nextAt('22:10'), nextAt(null)], ['11:30', '', ''])
+  const p = (id: string, at: string | null, day = '2026-12-30') => ({ id, at, day }) as Plan, l = [p('밤', '19:30'), p('미정', null), p('낮', '12:00')], g = (a: string, b: string) => gap({ at: a }, { at: b })
+  assert.deepEqual(inTime(l).map(x => x.id), ['낮', '밤', '미정']); assert.deepEqual([g('12:00', '13:30'), g('12:00', '14:00'), g('12:00', '12:00')], ['1시간 30분', '2시간', '']); assert.deepEqual([nextAt('09:30'), nextAt('22:10'), nextAt(null)], ['11:30', '', ''])
   assert.deepEqual(l.map(x => stage(l, x, '2026-12-30', '13:00')), ['on', '', 'past']); assert.equal(stage(l, l[0], '2026-12-29', '13:00'), ''); assert.equal(stage(l, l[1], '2026-12-31', '13:00'), 'past')
 })
 import { dayTotal, legKey, legLink, legText, routeLink, tight, total, travel, wayOf, ways, wayText } from '../lib/travel.ts'
@@ -292,4 +292,17 @@ test('위치를 모르는 집이 사이에 있으면 앞뒤 이동 시간을 잇
   const { legsOf, withHome } = await import('../lib/plan.ts'), p = (id: string, title: string, lat?: number) => ({ id, title, day: '', at: null, memo: '', remind: [], mine: true, who: null, place: lat ? { id: 'p' + id, name: title, lat, lng: 127, open: true } : null })
   const l = [p('1', '영화', 37.4), p('2', '집 · 잠'), p('3', '만화카페', 37.5), p('4', '산책'), p('5', '카페', 37.6)], f = (x: typeof l) => legsOf(x).map(y => `${y.a.id}>${y.b.id}`)
   assert.deepEqual(f(l), ['p3>p5']); assert.deepEqual(f(withHome(l, [{ id: 'a', name: '', mine: true, at: { lat: 37.45, lng: 127 } }]) as typeof l), ['p1>home:a', 'home:a>p3', 'p3>p5'])
+})
+
+test('새벽 일정은 전날 밤에 이어진다', async () => {
+  const { between, gap, nightOf, stage } = await import('../lib/plan.ts'), p = (id: string, day: string, at: string | null) => ({ id, title: id, day, at, memo: '', remind: [], mine: true, who: null, place: null })
+  const all = [p('심야', '2027-01-02', '01:00'), p('저녁', '2027-01-01', '19:00'), p('점심', '2027-01-02', '12:00'), p('다섯시', '2027-01-02', '05:00')], n = nightOf(all, '2027-01-01')
+  assert.deepEqual(n.map(x => [x.id, !!x.late]), [['저녁', false], ['심야', true]]); assert.equal(gap(n[0], n[1]), '6시간'); assert.equal(between(n[0], n[1]), 360)
+  assert.deepEqual(nightOf(all, '2027-01-02').map(x => x.id), ['심야', '다섯시', '점심'])
+  assert.deepEqual([n.map(x => stage(n, x, '2027-01-01', '18:00')), n.map(x => stage(n, x, '2027-01-01', '23:00')), n.map(x => stage(n, x, '2027-01-02', '00:30'))], [['on', ''], ['past', 'on'], ['past', 'on']])
+})
+test('여행 날짜와 다가오는 날', async () => {
+  const { nights, tripDays, tripOn } = await import('../lib/trip.ts'), t = { id: 't', title: '부산', start: '2026-12-31', end: '2027-01-02', stay: '', mine: true, memo: null }
+  assert.deepEqual([nights(t), nights({ start: 'x' === 'x' ? '2027-01-01' : '', end: '2027-01-01' })], ['2박 3일', '당일']); assert.deepEqual(tripDays(t), ['2026-12-31', '2027-01-01', '2027-01-02']); assert.equal(tripOn([t], '2027-01-02')?.id, 't'); assert.equal(tripOn([t], '2027-01-03'), null)
+  const u = upcoming({ since: null, people: [], events: [], trips: [t] }, '2026-12-30'); assert.deepEqual([u[0].trip, u[0].left], ['t', 1])
 })

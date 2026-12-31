@@ -1,5 +1,9 @@
-// 휴대폰 알림만 맡는다. 화면이나 기록을 저장해두지 않는다.
-self.addEventListener('install', () => self.skipWaiting())
+// 휴대폰 알림과, 인터넷이 없을 때 보여줄 화면을 맡는다. 앱 화면은 저장하지 않고, 가까운 일정과 표만 lib/offline.ts가 따로 담는다.
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('ourly-off').then(c => c.add(new Request('/offline.html', { cache: 'reload' }))).catch(() => {})) })
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate') return
+  e.respondWith(fetch(e.request).catch(async () => (await caches.match('/offline.html')) || Response.error()))
+})
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
 self.addEventListener('push', e => {
   let d = {}

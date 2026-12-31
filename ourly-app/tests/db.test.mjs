@@ -30,7 +30,7 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public, storage to anon, authenticated; grant all on storage.objects to authenticated; grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people','0039_no_checkin','0040_plan_photos','0041_two_homes'])
+  for (const f of ['0001_core', '0002_categories', '0003_places', '0004_courses', '0005_bucket', '0006_bucket_categories', '0007_map_pins', '0008_feed_reviews', '0009_territory_social', '0010_profile_look', '0011_place_tools', '0012_agreements', '0013_our_page', '0014_rank_page', '0015_our_map', '0016_inquiries', '0017_place_requests', '0018_town_map', '0019_place_kinds', '0020_our_days', '0021_bucket_todos','0022_admin_tools','0023_share_courses','0024_grades','0025_push_and_more','0026_follow_back','0027_small_photos','0028_more','0029_eight_more','0030_sian_rest', '0031_plans', '0032_fast_similar', '0033_talks', '0034_more_themes', '0035_memos', '0036_memo_title', '0037_private', '0038_admin_people','0039_no_checkin','0040_plan_photos','0041_two_homes','0042_trips'])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
   for (const k in U) {
     await sys('insert into auth.users values ($1)', [U[k]])
@@ -1111,4 +1111,23 @@ test('두 사람의 집: 켠 사람 것만, 뭉개서, 둘만 본다', async () 
   await fails(save('표나', U['표다']), /not_found/); await fails(save('표나', U['표나'], { place }), /not_found/); await save('표가', null, { plan: id }); assert.equal((await plans('표가'))[0].home, null)
   await sys("update couples set status = 'ended' where id = (select couple_id from couple_members where user_id = $1)", [U['표가']]); assert.equal((await homes('표나')).length, 1); await fails(save('표나', U['표가']), /not_found/)
   await share('표가', null, null); assert.equal((await homes('표가'))[0].at, null)
+})
+
+test('여행: 둘이 함께 쓰고, 준비물을 만들고, 상대방에게 알린다', async () => {
+  const ks = ['여가', '여나', '여다']; for (const [i, k] of ks.entries()) { U[k] = `00000000-0000-4000-8000-00000000420${i}`; await sys('insert into auth.users values ($1)', [U[k]]); await as(k, 'insert into profiles (id, nickname) values ($1, $2)', [U[k], k]) }
+  assert.equal(val(await as('여가', "select coalesce(partner_push()::text, 'none')")), 'none')
+  const cid = val(await as('여가', 'select create_couple()')); await sys('insert into couple_members (couple_id, user_id) values ($1, $2)', [cid, U['여나']]); await sys("update couples set status = 'active', rep_id = $2 where id = $1", [cid, U['여가']])
+  const d = async n => val(await sys("select to_char((now() at time zone 'Asia/Seoul')::date + $1::int, 'YYYY-MM-DD')", [n])), d1 = await d(1), d3 = await d(3), trips = async k => val(await as(k, 'select our_trips()')), al = async (k, ...kinds) => val(await as(k, 'select alerts()')).list.filter(x => kinds.includes(x.kind))
+  const id = val(await as('여가', "select save_trip(' 부산  여행 ', $1, $2, '광안리 숙소', true)", [d1, d3])); const [t] = await trips('여나'); assert.deepEqual([t.title, t.start, t.end, t.stay, t.mine, t.memo.body], ['부산 여행', d1, d3, '광안리 숙소', false, '']); assert.equal((await trips('여다')).length, 0)
+  await as('여나', 'select add_memo_line($1, $2)', [t.memo.id, '충전기']); assert.equal((await trips('여가'))[0].memo.body.trim(), '충전기'); assert.equal(val(await as('여가', 'select our_memos()'))[0].title, '부산 여행 준비물')
+  assert.match((await al('여나', 'trip_new'))[0].title, /^부산 여행 · .+부터$/); assert.equal((await al('여가', 'trip_new')).length, 0)
+  await as('여나', "select save_trip('부산', $1, $1, trip => $2, pack => true)", [d3, id]); assert.equal((await al('여가', 'trip_edit')).length, 1); assert.equal(val(await as('여가', 'select our_memos()')).length, 1, '준비물은 하나만 만든다')
+  for (const [a, b] of [[d3, d1], [d1, await d(40)], ['1999-01-01', '1999-01-02']]) await fails(as('여가', "select save_trip('x', $1, $2)", [a, b]), /trip_day/)
+  await fails(as('여다', "select save_trip('x', $1, $1, trip => $2)", [d1, id]), /not_found/); await fails(as('여다', 'select delete_trip($1)', [id]), /not_found/); await fails(as('여가', 'select * from private.trips'), /permission/)
+  // 일정 알림에는 시간도 적는다. 상대방 알림이 켜져 있는지도 알 수 있다.
+  await as('여가', "select save_plan('심야 영화', $1, '01:00')", [d3]); assert.match((await al('여나', 'plan_new'))[0].title, /^심야 영화 · \d+월 \d+일 오전 1:00$/)
+  assert.equal(val(await as('여가', 'select partner_push()')), false); await sys("insert into private.push_subs (user_id, endpoint, p256dh, auth, pushed_at) values ($1, 'https://x/tr', 'p', 'a', now())", [U['여나']]); assert.equal(val(await as('여가', 'select partner_push()')), true)
+  await as('여나', "select set_push('us', false)"); assert.equal(val(await as('여가', 'select partner_push()')), false)
+  await as('여가', 'select delete_trip($1)', [id]); assert.equal((await trips('여나')).length, 0); assert.equal(val(await as('여가', 'select our_memos()')).length, 1, '준비물 메모는 남는다')
+  await sys("select private.send_push()")
 })

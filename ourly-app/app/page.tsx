@@ -19,9 +19,12 @@ import { dayCount, daysBetween, korean, today, upcoming } from '@/lib/dates'
 import type { Place } from '@/lib/place'
 import { Timeline } from '@/components/Timeline'
 import { HOME_COOKIE, readHome, type HomeKey } from '@/lib/order'
+import { KeepTix } from '@/components/KeepTix'
+import { line, type Alert } from '@/lib/alerts'
+import { tripOn, type Trip } from '@/lib/trip'
 import { headline, type Memo } from '@/lib/memo'
 import type { Talk } from '@/lib/talk'
-import { clock, ourPlans } from '@/lib/plan'
+import { clock, nightOf, ourPlans } from '@/lib/plan'
 import { signPhotos, small, withThumbs, type Post } from '@/lib/feed'
 import { area, sidoNames, sidoOf } from '@/lib/recent'
 
@@ -32,13 +35,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const q = await searchParams, { db, me, partner, couple, way } = await loadUs()
   const cats = await loadKinds(), now = today(), on = couple?.status === 'active' && partner
   const pick = 'id, name, category, address, ends_on'
-  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past, goals, dates, talk, memos] = await Promise.all([
+  const [events, plans, bucket, mine, rep, popups, feed, news, todos, again, past, goals, dates, talk, memos, away] = await Promise.all([
     couple ? db.from('anniversaries').select('id, title, on_date, yearly').eq('couple_id', couple.id).order('on_date') : { data: [] },
     db.from('courses').select('id, title, on_date').is('done_on', null).gte('on_date', now),
     db.rpc('our_bucket'), db.rpc('our_places'),
     couple ? db.from('rep_requests').select('requested_by').eq('couple_id', couple.id).maybeSingle() : { data: null },
     db.from('places').select(pick).eq('is_public', true).eq('status', 'open').gte('ends_on', now).order('ends_on').limit(4),
-    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory'), db.rpc('our_goals'), ourPlans(db), db.rpc('talks', { which: 'hot', size: 1 }), db.rpc('our_memos', { size: 1 })])
+    db.rpc('feed', { which: 'us', size: 3 }), db.rpc('alerts'), db.rpc('our_todos'), on ? { data: null } : db.rpc('my_rejoin'), db.rpc('our_memory'), db.rpc('our_goals'), ourPlans(db), db.rpc('talks', { which: 'hot', size: 1 }), db.rpc('our_memos', { size: 1 }), db.rpc('our_trips')])
   const fresh = (news.data as { fresh: number } | null)?.fresh ?? 0
   const shots = (feed.data ?? []) as Post[], old = past.data as { kind: 'year' | 'day' | 'month'; n: number; day: string; posts: Post[] } | null
   const ours = (mine.data ?? []) as Place[], been = ours.filter(p => p.visited_on), seen = new Set(ours.map(p => p.id))
@@ -50,7 +53,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const some = [...(after.data ?? []), ...(before.data ?? [])].slice(0, 12)
   const ideas = [...(popups.data ?? []), ...some].filter(p => !seen.has(p.id)).slice(0, 8) as unknown as Place[]
   const items = toItems((bucket.data ?? []) as BucketRow[], (todos.data ?? []) as Todo[], [], !!on, now), sum = itemSum(items), each = eachSum(items)
-  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [], plans: dates.filter(p => p.day > now) }, now)[0]
+  const trips = (away.data ?? []) as Trip[], trip = tripOn(trips, now)
+  const told = ((news.data as { list: Alert[] } | null)?.list ?? []).find(a => a.fresh && ['plan_new', 'plan_edit', 'plan_off', 'trip_new', 'trip_edit'].includes(a.kind))
+  const next = upcoming({ since: couple?.since ?? null, wed: on ? couple.wed : null, people: on ? [me, partner] : [me], events: events.data ?? [], courses: (plans.data ?? []) as never, goals: goals.data ?? [], plans: dates.filter(p => p.day > now), trips }, now)[0]
   const wed = on ? couple.wed : null, wedLine = wed ? wed > now ? `결혼식 D-${daysBetween(now, wed)}` : `결혼 ${dayCount(wed, now).toLocaleString('ko')}일째` : ''
   const memory: Past | null = old && { title: old.kind === 'year' ? `${old.n}년 전 오늘` : old.kind === 'day' ? '100일 전 오늘' : '한 달 전 오늘', day: old.day, more: [...new Set(old.posts.flatMap(p => p.place?.name ?? []))].join(', '), shots: old.posts.map(p => ({ id: p.id, url: p.photos.length ? small(urls, p.photos[0]) ?? '' : `https://i.ytimg.com/vi/${p.videos[0]}/hqdefault.jpg` })) }
   const bigWed = !!wed && wed <= now && couple?.main_day === 'wed', sinceLine = bigWed && couple?.since ? `만난 지 ${dayCount(couple.since, now).toLocaleString('ko')}일` : ''
@@ -58,11 +63,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const other = partner?.character_key ?? (parseCharacter(me.character_key).kind === 'butter' ? 'peach' : 'butter')
   const hot = (talk.data as Talk[] | null)?.[0]
   const memo = (memos.data as Memo[] | null)?.[0]
-  const day = dates.filter(p => p.day === now)
+  const day = nightOf(dates, now)
   const box: Record<HomeKey, ReactNode> = {
     cal: <>
+        {trip && <Link className="strip" href={`/calendar?day=${now}`}><span aria-hidden="true" style={{ fontSize: 28 }}>🧳</span><span><span className="s">여행 {daysBetween(trip.start, now) + 1}일차</span><b>{trip.title}</b></span><span aria-hidden="true">›</span></Link>}
+        <KeepTix plans={dates} today={now} />
         {day.length > 0 && <section className="card"><div className="row sp"><h2>오늘의 일정</h2><Link className="more" href={`/calendar?plan=${day[0].id}`}>캘린더 ›</Link></div><Timeline plans={day} today={now} linked={!!on} /></section>}
-        <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : next?.bucket ? `/bucket?id=${next.bucket}` : next?.plan ? `/calendar?plan=${next.plan}` : '/calendar'}><Line d={CAL} /><span><span className="s">캘린더 · 다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}${next.at ? ` ${clock(next.at)}` : ''}` : '데이트 일정을 잡아보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
+        <Link className="strip" href={next?.course ? `/courses?id=${next.course}` : next?.bucket ? `/bucket?id=${next.bucket}` : next?.plan ? `/calendar?plan=${next.plan}` : next?.trip ? `/calendar?trip=${next.trip}` : '/calendar'}><Line d={CAL} /><span><span className="s">캘린더 · 다가오는 날</span><b>{next ? `${next.title} · ${korean(next.date)}${next.at ? ` ${clock(next.at)}` : ''}` : '데이트 일정을 잡아보세요'}</b></span>{next && <b className="left">{next.left ? `D-${next.left}` : '오늘'}</b>}<span aria-hidden="true">›</span></Link>
     </>,
     bucket: <>
         <Link className="strip" href="/bucket"><Heart state={sum.all && sum.done === sum.all ? 2 : sum.done ? 1 : 0} size={50} />
@@ -104,8 +111,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   }
   return (
     <>
-      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><span className="row" style={{ flexWrap: 'nowrap' }}><Link className="btn back" href="/map?find=1" aria-label="장소 검색"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6" /><path d="M15 15l5 5" /></svg></Link><Link className="btn back bell" href="/alerts" aria-label={`알림 ${fresh}개`}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15ZM10 21h4" /></svg>{fresh > 0 && <i>{fresh > 99 ? '99+' : fresh}</i>}</Link><MeLink /></span></div></header>
+      <header className="top"><div><img src="/logo.webp" alt="Ourly" width={160} height={82} /><span className="row" style={{ flexWrap: 'nowrap' }}><Link className="btn back" href="/map?find=1" aria-label="장소 검색"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6" /><path d="M15 15l5 5" /></svg></Link><Link className="btn back bell" href="/alerts" aria-label={`알림 ${fresh}개`}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15ZM10 21h4" /></svg>{fresh > 0 && <i>{fresh > 99 ? '99+' : fresh}</i>}</Link><MeLink intro /></span></div></header>
       <main>
+        {told && <Link className="strip told" href={line(told)[1]}><span aria-hidden="true" style={{ fontSize: 24 }}>🔔</span><span><b>{line(told)[0]}</b></span><span aria-hidden="true">›</span></Link>}
         <section className="hero" aria-label="우리">
           <svg viewBox="0 0 358 112" aria-hidden="true"><path d="M30 4H142C190 4 204 36 222 66L170 96H30A28 28 0 0 1 2 68V32A28 28 0 0 1 30 4Z" fill="light-dark(#fff0f4,#4d3841)" /><path d="M206 14c-6-3-9-6-8.500-10 .5-3 5-4.500 7-1 1-4 6-4 7-.5 1 4-1.500 8-5.500 11.500Z" fill="#f58bab" /></svg>
           <div className="duo2">{together ? <img src="/characters/couple.webp" alt="" width={944} height={463} /> : <><CharacterImage value={me.character_key} joy={!!on} /><span className={on ? '' : 'off'}><CharacterImage value={other} joy={!!on} /></span></>}</div>

@@ -1,10 +1,10 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { korean } from '@/lib/dates'
+import { addDays, korean } from '@/lib/dates'
 import { errorText } from '@/lib/errors'
 import type { Place } from '@/lib/place'
-import { atHome, homeId, homeName, homeOf, homeTitle, isHome, nextAt, reminds, sweep, type Plan } from '@/lib/plan'
+import { atHome, homeId, homeName, homeOf, homeTitle, isDawn, isHome, clock, nextAt, reminds, sweep, type Plan } from '@/lib/plan'
 import { current } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
 import { AddSpot } from './AddSpot'
@@ -43,6 +43,7 @@ export function PlanForm({ uid, now, follow, day: first, at, today, ours, linked
       {follow && !now && <p className="s">&lsquo;{follow.title}&rsquo; 다음이에요. 시간을 바꾸면 순서도 저절로 바뀌어요.</p>}
       <label>무엇을 할까요?<input value={title} maxLength={40} onChange={e => setTitle(e.target.value)} placeholder="예: 성수 데이트" /></label>
       <div className="two when"><label>날짜<input type="date" required value={day} min={now && now.day < today ? now.day : today} onChange={e => setDay(e.target.value)} /></label><label>시간 (선택)<input type="time" value={time} onChange={e => setTime(e.target.value)} /></label></div>
+      {isDawn(time) && day && <p className="note">{korean(day)} <b>새벽 {clock(time).slice(3)}</b>이에요. {korean(addDays(day, -1))} 밤 일정에도 이어서 보여요.</p>}
       {spot ? <><div className="row sp" style={{ flexWrap: 'nowrap' }}><p><span className="s">장소</span><br /><b>{spot.name}</b></p><button type="button" style={{ flex: 'none' }} onClick={() => setSpot(null)}>빼기</button></div>{inHome && <p className="s">주소는 적지 않아도 돼요. 이날 코스를 공개해도 집은 나오지 않아요.{house && !house.at && (house.mine ? <> 이동 시간도 보려면 <Link href="/settings#home">집 위치를 정해주세요.</Link></> : ` ${house.name}님이 집 위치를 함께 쓰면 이동 시간도 보여요.`)}</p>}</>
         : adding ? <AddSpot name={q.trim()} linked={linked} onUse={s => { setSpot(s); setAdding(false); setQ('') }} onClose={() => setAdding(false)} /> : <><label>장소 (선택)<input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="장소 이름으로 찾기" /></label><div className="row">{!q.trim() && homes.map(h => <button key={h.id} type="button" onClick={() => setSpot({ id: homeId(h), name: homeName(h, homes) })}>🏠 {homeName(h, homes)}</button>)}{(q.trim() ? found : ours.slice(0, 6)).map(p => <button key={p.id} type="button" onClick={() => { setSpot({ id: p.id, name: p.name }); setQ('') }}>{p.name}</button>)}</div><button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setAdding(true)}>찾는 곳이 없나요? 주소로 넣기</button></>}
       <label>메모 (선택)<textarea rows={3} value={memo} maxLength={200} onChange={e => setMemo(e.target.value)} placeholder="예: 5관 J12·J13, 예매번호 1234" /></label>
